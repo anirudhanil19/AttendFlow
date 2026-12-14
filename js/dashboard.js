@@ -303,7 +303,24 @@
           (b.approvedOd > 0 ? 1 : 0) +
           (b.absent > 0 ? 1 : 0);
 
-        if (typesCount > 1) {
+        if (typesCount === 1) {
+          if (b.regPresent > 0) {
+            cell.style.background = "rgba(16, 185, 129, 0.24)";
+            cell.style.borderColor = "rgba(16, 185, 129, 0.7)";
+            cell.style.boxShadow =
+              "0 0 18px -2px rgba(16, 185, 129, 0.5), inset 0 0 12px rgba(16, 185, 129, 0.18)";
+          } else if (b.approvedOd > 0) {
+            cell.style.background = "rgba(59, 130, 246, 0.24)";
+            cell.style.borderColor = "rgba(59, 130, 246, 0.7)";
+            cell.style.boxShadow =
+              "0 0 18px -2px rgba(59, 130, 246, 0.5), inset 0 0 12px rgba(59, 130, 246, 0.18)";
+          } else if (b.absent > 0) {
+            cell.style.background = "rgba(244, 63, 94, 0.24)";
+            cell.style.borderColor = "rgba(244, 63, 94, 0.7)";
+            cell.style.boxShadow =
+              "0 0 18px -2px rgba(244, 63, 94, 0.5), inset 0 0 12px rgba(244, 63, 94, 0.18)";
+          }
+        } else if (typesCount > 1) {
           const pPct = (b.regPresent / b.marked) * 100;
           const odPct = (b.approvedOd / b.marked) * 100;
           const pEnd = pPct.toFixed(2);
