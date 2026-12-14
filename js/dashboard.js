@@ -296,6 +296,39 @@
       if (bulkMode && selectedDates.has(dateStr)) classes.push("selected");
       cell.className = classes.join(" ");
 
+      // Proportional multi-color fill & glow for combination days (Present + OD + Absent)
+      if (b.isWorking && b.marked > 0) {
+        const typesCount =
+          (b.regPresent > 0 ? 1 : 0) +
+          (b.approvedOd > 0 ? 1 : 0) +
+          (b.absent > 0 ? 1 : 0);
+
+        if (typesCount > 1) {
+          const pPct = (b.regPresent / b.marked) * 100;
+          const odPct = (b.approvedOd / b.marked) * 100;
+          const pEnd = pPct.toFixed(2);
+          const odEnd = (pPct + odPct).toFixed(2);
+
+          const stops = [];
+          if (b.regPresent > 0) {
+            stops.push(`rgba(16, 185, 129, 0.28) 0%`, `rgba(16, 185, 129, 0.28) ${pEnd}%`);
+          }
+          if (b.approvedOd > 0) {
+            stops.push(`rgba(59, 130, 246, 0.28) ${pEnd}%`, `rgba(59, 130, 246, 0.28) ${odEnd}%`);
+          }
+          if (b.absent > 0) {
+            stops.push(`rgba(244, 63, 94, 0.28) ${odEnd}%`, `rgba(244, 63, 94, 0.28) 100%`);
+          }
+          cell.style.background = `linear-gradient(90deg, ${stops.join(", ")})`;
+
+          const glows = [];
+          if (b.regPresent > 0) glows.push("-4px 0 14px -4px rgba(16, 185, 129, 0.45)");
+          if (b.absent > 0) glows.push("4px 0 14px -4px rgba(244, 63, 94, 0.45)");
+          if (b.approvedOd > 0) glows.push("0 0 14px -3px rgba(59, 130, 246, 0.45)");
+          if (glows.length > 0) cell.style.boxShadow = glows.join(", ");
+        }
+      }
+
       let badgeText = "";
       if (!b.isWorking) {
         badgeText = b.reason;

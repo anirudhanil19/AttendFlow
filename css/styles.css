@@ -812,11 +812,29 @@ body {
 .cal-cell.is-today { box-shadow: inset 0 0 0 2px var(--info); }
 .cal-cell.selected { box-shadow: inset 0 0 0 2px var(--primary); }
 
-.cal-cell.st-present { background: var(--green-soft); border-color: var(--green-border); }
-.cal-cell.st-partial { background: var(--warn-bg); border-color: var(--warn-border); }
-.cal-cell.st-absent { background: var(--danger-bg); border-color: var(--danger-border); }
-.cal-cell.st-od { background: var(--info-bg); border-color: var(--info-border); }
-.cal-cell.st-holiday { background: var(--surface-muted); }
+.cal-cell.st-present {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(16, 185, 129, 0.65);
+  box-shadow: 0 0 16px -2px rgba(16, 185, 129, 0.45), inset 0 0 12px rgba(16, 185, 129, 0.16);
+}
+.cal-cell.st-partial {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(245, 158, 11, 0.5);
+  box-shadow: 0 0 14px -3px rgba(245, 158, 11, 0.35);
+}
+.cal-cell.st-absent {
+  background: rgba(244, 63, 94, 0.22);
+  border-color: rgba(244, 63, 94, 0.65);
+  box-shadow: 0 0 16px -2px rgba(244, 63, 94, 0.45), inset 0 0 12px rgba(244, 63, 94, 0.16);
+}
+.cal-cell.st-od {
+  background: rgba(59, 130, 246, 0.22);
+  border-color: rgba(59, 130, 246, 0.65);
+  box-shadow: 0 0 16px -2px rgba(59, 130, 246, 0.45), inset 0 0 12px rgba(59, 130, 246, 0.16);
+}
+.cal-cell.st-holiday {
+  background: var(--surface-muted);
+}
 
 .cal-day-top {
   display: flex;
