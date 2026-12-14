@@ -497,3 +497,71 @@ body {
 .override-row:last-child {
   border-bottom: 0;
 }
+
+/* Admin Interactive Calendar Overrides */
+.admin-cal-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.admin-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.admin-cal-weekday {
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding: 4px 0;
+  text-transform: uppercase;
+}
+
+.admin-cal-cell {
+  min-height: 62px;
+  border: 1px solid var(--border-dim);
+  border-radius: 10px;
+  padding: 6px 8px;
+  background: #000000;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: transform 140ms var(--ease-snappy), border-color 140ms, background 140ms;
+}
+
+.admin-cal-cell:hover:not(.empty) {
+  transform: translateY(-2px);
+  border-color: var(--neon);
+}
+
+.admin-cal-cell.empty {
+  background: transparent;
+  border-color: transparent;
+  cursor: default;
+}
+
+.admin-cal-cell.out-range { opacity: 0.35; }
+.admin-cal-cell.is-working { border-color: var(--neon-border); background: var(--neon-soft); }
+.admin-cal-cell.is-holiday { border-color: var(--red-border); background: var(--red-soft); }
+.admin-cal-cell.is-weekend { border-color: var(--border-dim); background: rgba(255, 255, 255, 0.03); }
+
+.admin-cal-num {
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.admin-cal-tag {
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

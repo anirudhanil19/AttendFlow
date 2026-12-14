@@ -14,6 +14,9 @@
   let selectedDates = new Set();
   let modalDate = null;
   let modalPeriods = [];
+  let predUnit = "periods"; // 'periods' | 'days'
+  let predPresentPeriods = 0;
+  let predLeavePeriods = 0;
   let saveTimer = null;
 
   // Helpers
@@ -394,47 +397,121 @@
       `Present: ${pCount}/7 • OD: ${odCount} • Absent: ${aCount}`;
   }
 
-  // 3. ATTENDANCE PREDICTOR
+  // 3. ATTENDANCE PREDICTOR (Combo Present + Leave Simulator)
   function renderPredictor() {
+    const maxR = calc.remainingPeriods;
+    const isDays = predUnit === "days";
+    const step = isDays ? Calc.PERIODS_PER_DAY : 1;
+
+    predPresentPeriods = Math.max(0, Math.min(maxR, predPresentPeriods));
+    predLeavePeriods = Math.max(0, Math.min(maxR - predPresentPeriods, predLeavePeriods));
+
+    const maxPresentUnits = Math.floor(maxR / step);
+    const maxLeaveUnits = Math.floor((maxR - predPresentPeriods) / step);
+    const curPresentUnits = Math.floor(predPresentPeriods / step);
+    const curLeaveUnits = Math.floor(predLeavePeriods / step);
+
+    document.getElementById("pred-unit-periods").className =
+      `btn btn-sm ${!isDays ? "btn-primary" : "btn-secondary"}`;
+    document.getElementById("pred-unit-days").className =
+      `btn btn-sm ${isDays ? "btn-primary" : "btn-secondary"}`;
+
+    const pSlider = document.getElementById("pred-present-slider");
+    const pNum = document.getElementById("pred-present-num");
+    pSlider.max = String(maxPresentUnits);
+    pNum.max = String(maxPresentUnits);
+    pSlider.value = String(curPresentUnits);
+    pNum.value = String(curPresentUnits);
+
+    const lSlider = document.getElementById("pred-leave-slider");
+    const lNum = document.getElementById("pred-leave-num");
+    lSlider.max = String(maxLeaveUnits);
+    lNum.max = String(maxLeaveUnits);
+    lSlider.value = String(curLeaveUnits);
+    lNum.value = String(curLeaveUnits);
+
+    const pUsed = curPresentUnits * step;
+    const lUsed = curLeaveUnits * step;
+    const afterRemaining = Math.max(0, maxR - pUsed - lUsed);
+
+    document.getElementById("pred-present-label").textContent =
+      `${pUsed} periods (${(pUsed / 7).toFixed(1)} days)`;
+    document.getElementById("pred-leave-label").textContent =
+      `${lUsed} periods (${(lUsed / 7).toFixed(1)} days)`;
+
+    document.getElementById("pred-sim-summary").innerHTML =
+      `Scenario: <strong>+${pUsed} Present</strong> &amp; <strong>+${lUsed} Leave</strong> (${pUsed + lUsed} of ${maxR} remaining periods). Remaining after this scenario: <strong>${afterRemaining} periods</strong>.`;
+
+    const condAtPoint = calc.conductedPeriods + pUsed + lUsed;
+    const totalFinal = calc.totalFinalPeriods;
+
+    const atPointWithOd =
+      condAtPoint > 0 ? ((calc.attendedWithOd + pUsed) / condAtPoint) * 100 : null;
+    const atPointWithoutOd =
+      condAtPoint > 0 ? ((calc.attendedWithoutOd + pUsed) / condAtPoint) * 100 : null;
+
+    const finalWithOd =
+      totalFinal > 0
+        ? ((calc.attendedWithOd + maxR - lUsed) / totalFinal) * 100
+        : null;
+    const finalWithoutOd =
+      totalFinal > 0
+        ? ((calc.attendedWithoutOd + maxR - lUsed) / totalFinal) * 100
+        : null;
+
     const cards = [
       {
-        title: "Predicted Attendance WITH OD",
+        title: "Prediction WITH OD",
         currentPct: calc.pctWithOd,
-        predictedPct: calc.predictedWithOd,
-        expectedAttended: calc.expectedFinalWithOd,
-        achievable: calc.predictedWithOd !== null && calc.predictedWithOd >= 75,
+        atPointPct: atPointWithOd,
+        finalPct: finalWithOd,
+        atPointAttended: calc.attendedWithOd + pUsed,
+        finalAttended: calc.attendedWithOd + maxR - lUsed,
       },
       {
-        title: "Predicted Attendance WITHOUT OD",
+        title: "Prediction WITHOUT OD",
         currentPct: calc.pctWithoutOd,
-        predictedPct: calc.predictedWithoutOd,
-        expectedAttended: calc.expectedFinalWithoutOd,
-        achievable: calc.predictedWithoutOd !== null && calc.predictedWithoutOd >= 75,
+        atPointPct: atPointWithoutOd,
+        finalPct: finalWithoutOd,
+        atPointAttended: calc.attendedWithoutOd + pUsed,
+        finalAttended: calc.attendedWithoutOd + maxR - lUsed,
       },
     ];
 
     document.getElementById("predictor-content").innerHTML = cards
       .map((c) => {
-        const level = Calc.getStatusLevel(c.predictedPct);
+        const ptLevel = Calc.getStatusLevel(c.atPointPct);
+        const fnLevel = Calc.getStatusLevel(c.finalPct);
         return `
           <div class="card">
-            <div class="flex-row justify-between" style="margin-bottom:10px">
+            <div class="flex-row justify-between" style="margin-bottom:12px">
               <h3 class="card-title" style="margin:0">${esc(c.title)}</h3>
-              <span class="pill pill-${c.predictedPct === null ? "neutral" : c.achievable ? "green" : "red"}">
-                ${c.predictedPct === null ? "No Data" : c.achievable ? "75% Achievable" : "Below 75% Max"}
+              <span class="pill pill-${c.finalPct === null ? "neutral" : c.finalPct >= 75 ? "green" : "red"}">
+                ${c.finalPct === null ? "No Data" : c.finalPct >= 75 ? "Final >= 75%" : "Final < 75%"}
               </span>
             </div>
-            <div class="stat-value text-${level}" style="font-size:2rem">${Calc.formatPct(c.predictedPct)}</div>
-            <p class="tooltip-hint">If you attend all ${calc.remainingWorkingDays} remaining working days (${calc.remainingPeriods} periods)</p>
-            <div class="progress-track" style="margin:14px 0">
-              <div class="progress-fill fill-${level}" style="width:${Math.min(100, c.predictedPct || 0).toFixed(1)}%"></div>
+
+            <div class="grid-2" style="gap:10px; margin-bottom:12px">
+              <div style="padding:10px 12px; border:1px solid var(--border); border-radius:12px">
+                <div class="tooltip-hint">At That Point</div>
+                <div class="stat-value text-${ptLevel}" style="font-size:1.5rem">${Calc.formatPct(c.atPointPct)}</div>
+                <div class="tooltip-hint">${c.atPointAttended} / ${condAtPoint} periods</div>
+              </div>
+              <div style="padding:10px 12px; border:1px solid var(--border); border-radius:12px">
+                <div class="tooltip-hint">Final Semester (if present after)</div>
+                <div class="stat-value text-${fnLevel}" style="font-size:1.5rem">${Calc.formatPct(c.finalPct)}</div>
+                <div class="tooltip-hint">${c.finalAttended} / ${totalFinal} periods</div>
+              </div>
+            </div>
+
+            <div class="progress-track" style="margin:10px 0 12px">
+              <div class="progress-fill fill-${fnLevel}" style="width:${Math.min(100, c.finalPct || 0).toFixed(1)}%"></div>
               <div class="target-marker"></div>
             </div>
-            <div style="font-size:0.85rem; display:grid; gap:6px">
+
+            <div style="font-size:0.84rem; display:grid; gap:6px">
               <div class="flex-row justify-between"><span>Current Attendance</span><strong>${Calc.formatPct(c.currentPct)}</strong></div>
-              <div class="flex-row justify-between"><span>Remaining Working Days</span><strong>${calc.remainingWorkingDays}</strong></div>
-              <div class="flex-row justify-between"><span>Remaining Scheduled Periods</span><strong>${calc.remainingPeriods}</strong></div>
-              <div class="flex-row justify-between"><span>Expected Final Attended Periods</span><strong>${c.expectedAttended} / ${calc.totalFinalPeriods}</strong></div>
+              <div class="flex-row justify-between"><span>Remaining Working Days</span><strong>${calc.remainingWorkingDays} (${maxR}p)</strong></div>
             </div>
           </div>`;
       })
@@ -631,6 +708,85 @@
     });
   }
 
+  // 7. PERIOD INSIGHTS
+  function renderInsights() {
+    const pStats = Array.from({ length: 7 }, () => ({ attended: 0, total: 0 }));
+    const wNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const wStats = Array.from({ length: 7 }, () => ({ attended: 0, total: 0 }));
+
+    Object.keys(calc.dayMap).forEach((d) => {
+      if (d > calc.todayStr) return;
+      const b = calc.dayMap[d];
+      if (!b.isWorking || b.marked === 0) return;
+
+      const dayIdx = Calc.parseDateStr(d).getDay();
+      wStats[dayIdx].attended += b.regPresent + b.approvedOd;
+      wStats[dayIdx].total += b.marked;
+
+      b.periods.forEach((st, idx) => {
+        if (st === "present" || st === "od") {
+          pStats[idx].attended++;
+          pStats[idx].total++;
+        } else if (st === "absent") {
+          pStats[idx].total++;
+        }
+      });
+    });
+
+    document.getElementById("insights-periods").innerHTML = pStats
+      .map((p, idx) => {
+        const pct = p.total > 0 ? (p.attended / p.total) * 100 : null;
+        const lvl = Calc.getStatusLevel(pct);
+        return `
+          <div style="margin-bottom:10px">
+            <div class="flex-row justify-between" style="font-size:0.82rem">
+              <span>Period ${idx + 1}</span>
+              <strong>${p.total > 0 ? `${p.attended}/${p.total} (${pct.toFixed(1)}%)` : "N/A"}</strong>
+            </div>
+            <div class="progress-track" style="margin-top:4px">
+              <div class="progress-fill fill-${lvl}" style="width:${pct ? pct.toFixed(1) : 0}%"></div>
+            </div>
+          </div>`;
+      })
+      .join("");
+
+    const safeSkipWithOd =
+      calc.conductedPeriods > 0
+        ? Math.max(0, Math.floor(calc.attendedWithOd / 0.75) - calc.conductedPeriods)
+        : 0;
+
+    const weekdayHtml = wStats
+      .map((w, idx) => {
+        if (w.total === 0) return "";
+        const pct = (w.attended / w.total) * 100;
+        const lvl = Calc.getStatusLevel(pct);
+        return `
+          <div style="margin-bottom:10px">
+            <div class="flex-row justify-between" style="font-size:0.82rem">
+              <span>${wNames[idx]}</span>
+              <strong>${w.attended}/${w.total} (${pct.toFixed(1)}%)</strong>
+            </div>
+            <div class="progress-track" style="margin-top:4px">
+              <div class="progress-fill fill-${lvl}" style="width:${pct.toFixed(1)}%"></div>
+            </div>
+          </div>`;
+      })
+      .filter(Boolean)
+      .join("");
+
+    document.getElementById("insights-weekdays").innerHTML = `
+      <div class="alert ${safeSkipWithOd > 0 ? "alert-success" : "alert-warn"}" style="margin-bottom:14px">
+        <strong>Current Safe-Skip Buffer (Right Now):</strong> ${
+          calc.conductedPeriods === 0
+            ? "Mark some attendance first to calculate your safe-skip buffer."
+            : safeSkipWithOd > 0
+              ? `You can miss up to <strong>${safeSkipWithOd} periods</strong> (${(safeSkipWithOd / 7).toFixed(1)} days) right now and stay at or above 75%.`
+              : "You have 0 safe-skip buffer right now — attend upcoming periods to build a cushion."
+        }
+      </div>
+      ${weekdayHtml || '<div class="tooltip-hint">No conducted weekday data logged yet.</div>'}`;
+  }
+
   function renderAll() {
     renderOverview();
     renderCalendar();
@@ -638,6 +794,7 @@
     renderGoal();
     renderOd();
     renderHistory();
+    renderInsights();
   }
 
   // Event Wiring
@@ -823,6 +980,41 @@
     });
     document.getElementById("export-pdf-btn").addEventListener("click", () => {
       window.print();
+    });
+
+    // Predictor combo simulator controls
+    document.getElementById("pred-unit-periods").addEventListener("click", () => {
+      predUnit = "periods";
+      renderPredictor();
+    });
+    document.getElementById("pred-unit-days").addEventListener("click", () => {
+      predUnit = "days";
+      renderPredictor();
+    });
+    document.getElementById("pred-reset-btn").addEventListener("click", () => {
+      predPresentPeriods = 0;
+      predLeavePeriods = 0;
+      renderPredictor();
+    });
+    document.getElementById("pred-present-slider").addEventListener("input", (e) => {
+      const mult = predUnit === "days" ? Calc.PERIODS_PER_DAY : 1;
+      predPresentPeriods = (Number(e.target.value) || 0) * mult;
+      renderPredictor();
+    });
+    document.getElementById("pred-present-num").addEventListener("input", (e) => {
+      const mult = predUnit === "days" ? Calc.PERIODS_PER_DAY : 1;
+      predPresentPeriods = Math.max(0, (Number(e.target.value) || 0) * mult);
+      renderPredictor();
+    });
+    document.getElementById("pred-leave-slider").addEventListener("input", (e) => {
+      const mult = predUnit === "days" ? Calc.PERIODS_PER_DAY : 1;
+      predLeavePeriods = (Number(e.target.value) || 0) * mult;
+      renderPredictor();
+    });
+    document.getElementById("pred-leave-num").addEventListener("input", (e) => {
+      const mult = predUnit === "days" ? Calc.PERIODS_PER_DAY : 1;
+      predLeavePeriods = Math.max(0, (Number(e.target.value) || 0) * mult);
+      renderPredictor();
     });
   }
 

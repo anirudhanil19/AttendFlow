@@ -9,6 +9,8 @@
   let studentsData = [];
   let currentFilter = "all";
   let searchQuery = "";
+  let adminCalYear = 2027;
+  let adminCalMonth = 0; // Jan 2027 default semester start
   const openRolls = new Set();
 
   function esc(str) {
@@ -262,6 +264,83 @@
         await saveAndRecalculate("Holiday removed.");
       });
     });
+
+    renderAdminCalendar();
+  }
+
+  function renderAdminCalendar() {
+    const weekdaysEl = document.getElementById("admin-cal-weekdays");
+    const gridEl = document.getElementById("admin-cal-grid");
+    if (!weekdaysEl || !gridEl) return;
+
+    weekdaysEl.innerHTML = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+      .map((w) => `<div class="admin-cal-weekday">${w}</div>`)
+      .join("");
+
+    const gs = globalSettings || defaultGlobalSettings();
+    const monthDate = new Date(adminCalYear, adminCalMonth, 1);
+    document.getElementById("admin-cal-month").textContent =
+      monthDate.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+
+    const sampleCalc = Calc.calculateAll(mergeStudentState({}));
+    document.getElementById("admin-cal-stats").textContent =
+      `Total Working Days: ${sampleCalc.totalWorkingDays} (${sampleCalc.totalWorkingDays * 7} periods)`;
+
+    const firstDay = monthDate.getDay();
+    const daysInMonth = new Date(adminCalYear, adminCalMonth + 1, 0).getDate();
+    gridEl.innerHTML = "";
+
+    for (let i = 0; i < firstDay; i++) {
+      const empty = document.createElement("div");
+      empty.className = "admin-cal-cell empty";
+      gridEl.appendChild(empty);
+    }
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dateStr = `${adminCalYear}-${String(adminCalMonth + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      const inRange =
+        dateStr >= gs.semester.startDate && dateStr <= gs.semester.endDate;
+      const dayType = Calc.getDayType(dateStr, gs);
+
+      const cell = document.createElement("button");
+      cell.type = "button";
+      const cls = ["admin-cal-cell"];
+      if (!inRange) cls.push("out-range");
+      if (dayType.isWorking) cls.push("is-working");
+      else if (dayType.source === "weekend") cls.push("is-weekend");
+      else cls.push("is-holiday");
+      cell.className = cls.join(" ");
+
+      const num = document.createElement("span");
+      num.className = "admin-cal-num";
+      num.textContent = String(d);
+
+      const tag = document.createElement("span");
+      tag.className = "admin-cal-tag";
+      tag.title = dayType.reason;
+      tag.textContent = dayType.isWorking
+        ? (dayType.source === "override" ? dayType.reason : "Working")
+        : dayType.reason;
+
+      cell.append(num, tag);
+      cell.addEventListener("click", async () => {
+        if (dayType.isWorking) {
+          globalSettings.calendarOverrides[dateStr] = {
+            type: "holiday",
+            label: "Admin Holiday",
+          };
+          await saveAndRecalculate(`${dateStr} marked as Holiday.`);
+        } else {
+          globalSettings.calendarOverrides[dateStr] = {
+            type: "working",
+            label: "Compensatory Working",
+          };
+          await saveAndRecalculate(`${dateStr} changed to Working Day.`);
+        }
+      });
+
+      gridEl.appendChild(cell);
+    }
   }
 
   async function saveAndRecalculate(message) {
@@ -355,6 +434,17 @@
     });
 
     document.getElementById("refresh-btn").addEventListener("click", loadAllStudents);
+
+    document.getElementById("admin-cal-prev").addEventListener("click", () => {
+      adminCalMonth--;
+      if (adminCalMonth < 0) { adminCalMonth = 11; adminCalYear--; }
+      renderAdminCalendar();
+    });
+    document.getElementById("admin-cal-next").addEventListener("click", () => {
+      adminCalMonth++;
+      if (adminCalMonth > 11) { adminCalMonth = 0; adminCalYear++; }
+      renderAdminCalendar();
+    });
 
     document.getElementById("student-search").addEventListener("input", (e) => {
       searchQuery = e.target.value.trim();

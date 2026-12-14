@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AttendFlow — Admin Portal</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="stylesheet" href="css/admin.css" />
 </head>
 <body>
@@ -112,23 +113,37 @@
           <h3>Manual Holiday / Working Day Override</h3>
           <form id="admin-override-form">
             <div class="field">
-              <label for="admin-ov-date">Date</label>
+              <label for="admin-ov-date">Date (any day, including weekends)</label>
               <input id="admin-ov-date" type="date" class="admin-input" required />
             </div>
             <div class="field">
               <label for="admin-ov-type">Day Type</label>
               <select id="admin-ov-type" class="admin-input">
                 <option value="holiday">Holiday (Non-working)</option>
-                <option value="working">Working Day</option>
+                <option value="working">Working Day (Overrides Weekend)</option>
               </select>
             </div>
             <div class="field">
               <label for="admin-ov-label">Label / Reason</label>
-              <input id="admin-ov-label" type="text" class="admin-input" placeholder="e.g. College Day / Compensatory Working Day" />
+              <input id="admin-ov-label" type="text" class="admin-input" placeholder="e.g. College Day / Compensatory Saturday" />
             </div>
-            <button type="submit" class="btn">Apply Override</button>
+            <button type="submit" class="btn btn-neon">Apply Override</button>
           </form>
         </div>
+      </div>
+
+      <div class="admin-card">
+        <h3>Interactive Calendar (Click any day — including weekends — to toggle Holiday / Working Day)</h3>
+        <div class="admin-cal-toolbar">
+          <div style="display:flex; align-items:center; gap:8px">
+            <button id="admin-cal-prev" type="button" class="btn">&larr; Prev</button>
+            <strong id="admin-cal-month" style="min-width:140px; text-align:center"></strong>
+            <button id="admin-cal-next" type="button" class="btn">Next &rarr;</button>
+          </div>
+          <span id="admin-cal-stats" style="font-size:0.82rem; color:var(--neon)"></span>
+        </div>
+        <div id="admin-cal-weekdays" class="admin-cal-grid"></div>
+        <div id="admin-cal-grid" class="admin-cal-grid"></div>
       </div>
 
       <div class="admin-card">

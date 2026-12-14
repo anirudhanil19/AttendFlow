@@ -1,4 +1,4 @@
-:root {
+﻿:root {
   --ease-snappy: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-fast: 150ms;
   --dur-med: 240ms;
@@ -119,7 +119,7 @@ body {
   display: none !important;
 }
 
-/* Auth Page — Black & Gold Topographic Theme */
+/* Auth Page â€” Black & Gold Topographic Theme */
 .auth-page {
   min-height: 100vh;
   display: flex;
@@ -1419,3 +1419,419 @@ html[data-theme="dark"] .p-btn.active-present { background: linear-gradient(115d
   html[data-theme="dark"] .auth-page::before,
   html[data-theme="dark"] .auth-page::after { animation: none; }
 }
+
+/* Split Login Shell Layout */
+.auth-shell {
+  width: 100%;
+  max-width: 920px;
+  background: rgba(10, 10, 12, 0.88);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  border-radius: 26px;
+  padding: 26px 28px 28px;
+  box-shadow: 0 28px 70px -18px rgba(0, 0, 0, 0.9), 0 0 48px -16px rgba(212, 175, 55, 0.16);
+  animation: panelReveal var(--dur-med) var(--ease-snappy);
+}
+
+.auth-shell-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #f5d061;
+  margin-bottom: 18px;
+}
+
+.auth-shell-brand .brand-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+.auth-split {
+  display: grid;
+  grid-template-columns: 1fr 1.05fr;
+  gap: 28px;
+  align-items: center;
+  min-height: 410px;
+}
+
+.auth-left {
+  display: flex;
+  justify-content: center;
+  padding: 12px 8px;
+}
+
+.auth-form-box {
+  width: 100%;
+  max-width: 330px;
+}
+
+.auth-heading {
+  margin: 0 0 22px;
+  font-size: 1.75rem;
+  font-weight: 800;
+  text-align: center;
+  letter-spacing: -0.025em;
+  color: #faf7f0;
+}
+
+.auth-demo-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.auth-right {
+  height: 100%;
+  display: flex;
+}
+
+.auth-spotlight {
+  position: relative;
+  width: 100%;
+  min-height: 390px;
+  border-radius: 20px;
+  border: 1px solid rgba(212, 175, 55, 0.22);
+  background:
+    radial-gradient(ellipse 85% 60% at 50% 100%, rgba(212, 175, 55, 0.34), transparent 72%),
+    radial-gradient(circle at 50% 48%, rgba(212, 175, 55, 0.12), transparent 62%),
+    linear-gradient(180deg, rgba(16, 16, 19, 0.9) 0%, rgba(8, 8, 10, 0.96) 100%);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 26px;
+  text-align: center;
+}
+
+.auth-spotlight-content {
+  position: relative;
+  z-index: 1;
+  max-width: 280px;
+}
+
+.auth-spotlight-content h2 {
+  margin: 0 0 10px;
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #f5d061;
+}
+
+.auth-spotlight-content p {
+  margin: 0 0 24px;
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: #b8ae93;
+}
+
+.auth-emblem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 12px 28px rgba(212, 175, 55, 0.35));
+  transition: transform 300ms var(--ease-snappy);
+}
+
+.auth-spotlight:hover .auth-emblem {
+  transform: translateY(-4px) scale(1.03);
+}
+
+@media (max-width: 760px) {
+  .auth-split {
+    grid-template-columns: 1fr;
+    min-height: auto;
+  }
+  .auth-right {
+    display: none;
+  }
+  .auth-shell {
+    max-width: 430px;
+    padding: 24px 20px;
+  }
+}
+
+/* Sign-in only: black and gold topographic treatment */
+.auth-page {
+  --text: #f4f0e7;
+  --text-muted: #bdb4a1;
+  --surface: rgba(12,11,9,.78);
+  --surface-muted: rgba(255,255,255,.07);
+  --border: rgba(223,190,119,.24);
+  --primary: #d8b76f;
+  --primary-hover: #f0d48f;
+  --primary-soft: rgba(216,183,111,.14);
+  --primary-border: rgba(216,183,111,.35);
+  position: relative;
+  isolation: isolate;
+  color: var(--text);
+  background-color: #050505;
+  background-image:
+    radial-gradient(440px circle at var(--pointer-x, 72%) var(--pointer-y, 24%), rgba(230,190,104,.10), transparent 72%),
+    linear-gradient(180deg, rgba(0,0,0,.08), rgba(0,0,0,.18)),
+    url("../assets/topographic-background.png");
+  background-size: auto, auto, cover;
+  background-position: center, center, center;
+  background-attachment: fixed;
+}
+.auth-page::before, .auth-page::after { display: none !important; }
+.auth-page .auth-card {
+  background: rgba(12,11,9,.72);
+  border: 0;
+  color: #f4f0e7;
+  box-shadow: 0 30px 100px rgba(0,0,0,.58), inset 0 1px rgba(255,239,202,.13), 0 0 70px -52px rgba(224,185,105,.45);
+  backdrop-filter: blur(32px) saturate(125%);
+  -webkit-backdrop-filter: blur(32px) saturate(125%);
+}
+.auth-page .brand-icon {
+  color: #1a1409;
+  background: linear-gradient(145deg,#f0d48f,#ac843e);
+  box-shadow: 0 0 30px -12px rgba(240,212,143,.75);
+}
+.auth-page .brand h1 { color: #fffaf0; }
+.auth-page .brand p, .auth-page .auth-footer { color: rgba(239,229,205,.72); }
+.auth-page .field label { color: #d4c8ad; }
+.auth-page .input {
+  color: #fbf6e9;
+  background: rgba(0,0,0,.34);
+  border-color: rgba(255,255,255,.09);
+  box-shadow: inset 0 1px rgba(255,255,255,.045);
+}
+.auth-page .input::placeholder { color: rgba(232,223,204,.43); }
+.auth-page .input:focus {
+  border-color: rgba(231,195,117,.68);
+  box-shadow: 0 0 0 3px rgba(231,195,117,.14), 0 0 26px -14px rgba(240,212,143,.55);
+}
+.auth-page .btn-primary {
+  color: #1c160a;
+  background: linear-gradient(115deg,#f0d48f,#c49a4e);
+  box-shadow: 0 8px 28px -12px rgba(225,187,105,.64), inset 0 1px rgba(255,250,229,.75);
+}
+.auth-page .btn-primary:hover:not(:disabled) { background: linear-gradient(115deg,#f8e4af,#d3ae68); }
+.auth-page .btn-secondary {
+  color: #eee4cf; background: rgba(255,255,255,.075); border-color: rgba(255,255,255,.12);
+}
+.theme-toggle-floating {
+  color: #f2d894;
+  background: rgba(15,13,9,.66);
+  border-color: rgba(224,190,115,.27);
+  box-shadow: 0 8px 28px rgba(0,0,0,.3), inset 0 1px rgba(255,255,255,.1);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.theme-toggle-floating:hover { border-color: rgba(240,212,143,.58); }
+@media (prefers-reduced-motion: reduce) {
+  .auth-page { background-attachment: scroll; }
+}
+
+/* Keep the login-only gold treatment above theme-specific shared rules. */
+html[data-theme] .auth-page {
+  background-color: #050505;
+  background-image:
+    radial-gradient(440px circle at var(--pointer-x, 72%) var(--pointer-y, 24%), rgba(230,190,104,.10), transparent 72%),
+    linear-gradient(180deg, rgba(0,0,0,.08), rgba(0,0,0,.18)),
+    url("../assets/topographic-background.png");
+}
+html[data-theme] .auth-page .auth-card {
+  background: rgba(12,11,9,.72); border: 0; color: #f4f0e7;
+  box-shadow: 0 30px 100px rgba(0,0,0,.58), inset 0 1px rgba(255,239,202,.13), 0 0 70px -52px rgba(224,185,105,.45);
+}
+html[data-theme] .auth-page .brand-icon {
+  color: #1a1409; background: linear-gradient(145deg,#f0d48f,#ac843e);
+  box-shadow: 0 0 30px -12px rgba(240,212,143,.75);
+}
+html[data-theme] .auth-page .input {
+  color: #fbf6e9; background: rgba(0,0,0,.34); border-color: rgba(255,255,255,.09);
+  box-shadow: inset 0 1px rgba(255,255,255,.045);
+}
+html[data-theme] .auth-page .input:focus {
+  border-color: rgba(231,195,117,.68);
+  box-shadow: 0 0 0 3px rgba(231,195,117,.14), 0 0 26px -14px rgba(240,212,143,.55);
+}
+html[data-theme] .auth-page .btn-primary {
+  color: #1c160a; background: linear-gradient(115deg,#f0d48f,#c49a4e);
+  box-shadow: 0 8px 28px -12px rgba(225,187,105,.64), inset 0 1px rgba(255,250,229,.75);
+}
+html[data-theme] .auth-page .btn-primary:hover:not(:disabled) { background: linear-gradient(115deg,#f8e4af,#d3ae68); }
+html[data-theme] .theme-toggle-floating {
+  color: #f2d894; background: rgba(15,13,9,.66); border-color: rgba(224,190,115,.27);
+}
+
+/* Student dashboard: match the sign-in page's black/gold topographic identity */
+html[data-theme="dark"] body.student-dashboard {
+  --primary: #d8b76f;
+  --primary-hover: #f0d48f;
+  --primary-soft: rgba(216,183,111,.14);
+  --primary-border: rgba(216,183,111,.32);
+  --bg: #050505;
+  --surface: rgba(18,16,12,.54);
+  --surface-muted: rgba(255,255,255,.055);
+  --surface-hover: rgba(255,255,255,.09);
+  --border: transparent;
+  --border-subtle: transparent;
+  --shadow: 0 18px 55px -25px rgba(0,0,0,.62), inset 0 1px rgba(255,239,202,.075), 0 0 34px -28px rgba(216,183,111,.42);
+  background: #050505;
+  color: #f4f0e7;
+}
+html[data-theme="dark"] body.student-dashboard::before {
+  background-image:
+    radial-gradient(520px circle at var(--pointer-x, 72%) var(--pointer-y, 18%), rgba(230,190,104,.10), transparent 72%),
+    linear-gradient(180deg, rgba(0,0,0,.12), rgba(0,0,0,.3)),
+    url("../assets/topographic-background.png");
+  background-size: auto, auto, cover;
+  background-position: center, center, center;
+  background-repeat: no-repeat;
+  animation: none;
+  filter: none;
+}
+html[data-theme="dark"] body.student-dashboard .topbar {
+  background: rgba(8,7,6,.7);
+  border: 0;
+  box-shadow: 0 12px 40px rgba(0,0,0,.3), inset 0 -1px rgba(255,239,202,.07);
+  backdrop-filter: blur(26px) saturate(135%);
+  -webkit-backdrop-filter: blur(26px) saturate(135%);
+}
+html[data-theme="dark"] body.student-dashboard .topbar-brand .brand-icon {
+  color: #1a1409;
+  background: linear-gradient(145deg,#f0d48f,#ac843e);
+  box-shadow: 0 0 28px -10px rgba(240,212,143,.7);
+}
+html[data-theme="dark"] body.student-dashboard .topbar-email { color: rgba(239,229,205,.7); }
+html[data-theme="dark"] body.student-dashboard .topbar .theme-toggle,
+html[data-theme="dark"] body.student-dashboard .topbar .btn-secondary {
+  color: #f2e5c7;
+  background: rgba(255,255,255,.065);
+  border: 0;
+  box-shadow: inset 0 1px rgba(255,239,202,.1), 0 5px 18px rgba(0,0,0,.15);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+html[data-theme="dark"] body.student-dashboard .sync-badge {
+  color: #ead39a; background: rgba(216,183,111,.1); border: 0;
+}
+html[data-theme="dark"] body.student-dashboard .card,
+html[data-theme="dark"] body.student-dashboard .stat-card,
+html[data-theme="dark"] body.student-dashboard .table-card {
+  background: linear-gradient(145deg,rgba(255,250,235,.075),rgba(255,250,235,.025));
+  border: 0;
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(24px) saturate(130%);
+  -webkit-backdrop-filter: blur(24px) saturate(130%);
+}
+html[data-theme="dark"] body.student-dashboard .nav-tabs {
+  background: rgba(255,250,235,.045); border: 0;
+  box-shadow: inset 0 1px rgba(255,239,202,.07);
+}
+html[data-theme="dark"] body.student-dashboard .nav-tab.active {
+  color: #1c160a;
+  background: linear-gradient(115deg,#f0d48f,#c49a4e);
+  box-shadow: 0 6px 24px -10px rgba(225,187,105,.7), inset 0 1px rgba(255,250,229,.55);
+}
+html[data-theme="dark"] body.student-dashboard .nav-tab:hover { color: #f0d48f; }
+html[data-theme="dark"] body.student-dashboard .btn-primary {
+  color: #1c160a;
+  background: linear-gradient(115deg,#f0d48f,#c49a4e);
+  box-shadow: 0 8px 28px -12px rgba(225,187,105,.64), inset 0 1px rgba(255,250,229,.75);
+}
+html[data-theme="dark"] body.student-dashboard .btn-primary:hover:not(:disabled) { background: linear-gradient(115deg,#f8e4af,#d3ae68); }
+html[data-theme="dark"] body.student-dashboard .btn-secondary {
+  color: #eee4cf; background: rgba(255,255,255,.07); border: 0;
+}
+html[data-theme="dark"] body.student-dashboard .input {
+  color: #fbf6e9; background: rgba(0,0,0,.3); border: 0;
+  box-shadow: inset 0 1px rgba(255,239,202,.09);
+}
+html[data-theme="dark"] body.student-dashboard .input:focus {
+  box-shadow: inset 0 0 0 1px rgba(231,195,117,.58), 0 0 24px -14px rgba(240,212,143,.6);
+}
+html[data-theme="dark"] body.student-dashboard th { color: #d4c8ad; background: rgba(0,0,0,.16); border: 0; }
+html[data-theme="dark"] body.student-dashboard td { border-bottom-color: rgba(255,239,202,.07); }
+html[data-theme="dark"] body.student-dashboard .cal-cell { background: rgba(255,250,235,.035); border: 0; }
+html[data-theme="dark"] body.student-dashboard .cal-cell.st-present { background: rgba(216,183,111,.15); }
+html[data-theme="dark"] body.student-dashboard .cal-cell.is-today { box-shadow: inset 0 0 0 1px rgba(240,212,143,.75), 0 0 20px -10px #e4c277; }
+html[data-theme="dark"] body.student-dashboard .cal-cell.selected { box-shadow: inset 0 0 0 1px rgba(240,212,143,.9), 0 0 20px -10px #e4c277; }
+html[data-theme="dark"] body.student-dashboard .dot { background: #e4c277; box-shadow: 0 0 14px rgba(228,194,119,.8); }
+html[data-theme="dark"] body.student-dashboard .fill-green { background: linear-gradient(90deg,#ac843e,#f0d48f); }
+
+/* Use the reference wallpaper cleanly on both student surfaces. */
+html[data-theme] .auth-page {
+  background-color: #030303;
+  background-image: url("../assets/topographic-background.png");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+html[data-theme="dark"] body.student-dashboard::before {
+  background-color: #030303;
+  background-image: url("../assets/topographic-background.png");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  animation: none;
+}
+
+/* Gold Range Slider */
+.pred-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  outline: none;
+  cursor: pointer;
+}
+
+.pred-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #fae084, #d4af37);
+  border: 2px solid #09090b;
+  box-shadow: 0 2px 10px rgba(212, 175, 55, 0.55);
+  transition: transform 140ms var(--ease-snappy);
+}
+
+.pred-range::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+.pred-range::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #fae084, #d4af37);
+  border: 2px solid #09090b;
+  box-shadow: 0 2px 10px rgba(212, 175, 55, 0.55);
+  cursor: pointer;
+}
+
+
+/* Minimal scrollbar for student login and dashboard only */
+html:has(body.student-login),
+html:has(body.student-dashboard) {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(216,183,111,.42) transparent;
+  scrollbar-gutter: stable;
+}
+html:has(body.student-login) *::-webkit-scrollbar,
+html:has(body.student-dashboard) *::-webkit-scrollbar { width: 7px; height: 7px; }
+html:has(body.student-login) *::-webkit-scrollbar-track,
+html:has(body.student-dashboard) *::-webkit-scrollbar-track { background: transparent; }
+html:has(body.student-login) *::-webkit-scrollbar-thumb,
+html:has(body.student-dashboard) *::-webkit-scrollbar-thumb {
+  background: rgba(216,183,111,.42);
+  border: 2px solid transparent;
+  border-radius: 99px;
+  background-clip: content-box;
+}
+html:has(body.student-login) *::-webkit-scrollbar-thumb:hover,
+html:has(body.student-dashboard) *::-webkit-scrollbar-thumb:hover { background-color: rgba(240,212,143,.78); }

@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <script>try{document.documentElement.dataset.theme=localStorage.getItem("attendflow-theme-v2")||"dark"}catch(_){document.documentElement.dataset.theme="dark"}</script>
   <title>AttendFlow — Student Attendance Tracker & Predictor</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="stylesheet" href="css/styles.css" />
 </head>
-<body>
+<body class="student-dashboard">
   <header class="topbar">
     <div class="topbar-inner">
       <div class="topbar-brand">
@@ -54,6 +55,7 @@
       <button class="nav-tab" data-tab="goal" role="tab" aria-selected="false">75% Attendance Goal</button>
       <button class="nav-tab" data-tab="od" role="tab" aria-selected="false">On Duty Manager</button>
       <button class="nav-tab" data-tab="history" role="tab" aria-selected="false">Attendance History</button>
+      <button class="nav-tab" data-tab="insights" role="tab" aria-selected="false">Period Insights</button>
     </nav>
 
     <!-- 1. OVERVIEW TAB -->
@@ -136,6 +138,46 @@
 
     <!-- 3. ATTENDANCE PREDICTOR TAB -->
     <section id="tab-predictor" class="tab-panel hidden">
+      <div class="card">
+        <div class="flex-row justify-between" style="margin-bottom: 14px">
+          <div>
+            <h3 class="card-title" style="margin: 0">Future Combo Simulator</h3>
+            <span class="tooltip-hint">Combine any number of future Present &amp; Leave durations to see your attendance at that point and at semester end</span>
+          </div>
+          <div class="flex-row">
+            <button id="pred-unit-periods" type="button" class="btn btn-primary btn-sm">Periods</button>
+            <button id="pred-unit-days" type="button" class="btn btn-secondary btn-sm">Full Days (&times;7)</button>
+            <button id="pred-reset-btn" type="button" class="btn btn-secondary btn-sm">Reset</button>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom: 12px">
+          <div>
+            <div class="flex-row justify-between" style="margin-bottom: 6px; font-size: 0.84rem">
+              <strong class="text-green">Future Present</strong>
+              <span id="pred-present-label" class="tooltip-hint">0 periods</span>
+            </div>
+            <div class="flex-row" style="gap: 10px; align-items: center">
+              <input id="pred-present-slider" type="range" min="0" max="0" value="0" class="pred-range" style="flex: 1" aria-label="Future present" />
+              <input id="pred-present-num" type="number" min="0" max="0" value="0" class="input" style="width: 80px; text-align: center" aria-label="Future present number" />
+            </div>
+          </div>
+
+          <div>
+            <div class="flex-row justify-between" style="margin-bottom: 6px; font-size: 0.84rem">
+              <strong class="text-red">Future Leave (Absent)</strong>
+              <span id="pred-leave-label" class="tooltip-hint">0 periods</span>
+            </div>
+            <div class="flex-row" style="gap: 10px; align-items: center">
+              <input id="pred-leave-slider" type="range" min="0" max="0" value="0" class="pred-range" style="flex: 1" aria-label="Future leave" />
+              <input id="pred-leave-num" type="number" min="0" max="0" value="0" class="input" style="width: 80px; text-align: center" aria-label="Future leave number" />
+            </div>
+          </div>
+        </div>
+
+        <div id="pred-sim-summary" class="alert alert-info" style="margin-bottom: 0"></div>
+      </div>
+
       <div id="predictor-content" class="grid-2"></div>
     </section>
 
@@ -258,6 +300,20 @@
           </table>
         </div>
         <div id="history-empty" class="empty-state hidden">No matching days in the selected semester range.</div>
+      </div>
+    </section>
+
+    <!-- 7. PERIOD INSIGHTS TAB -->
+    <section id="tab-insights" class="tab-panel hidden">
+      <div class="grid-2">
+        <div class="card">
+          <h3 class="card-title">Period-by-Period Attendance (P1 – P7)</h3>
+          <div id="insights-periods"></div>
+        </div>
+        <div class="card">
+          <h3 class="card-title">Weekday Attendance &amp; Safe Skip Buffer</h3>
+          <div id="insights-weekdays"></div>
+        </div>
       </div>
     </section>
   </main>
