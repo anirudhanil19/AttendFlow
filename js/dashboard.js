@@ -1,0 +1,855 @@
+(function () {
+  const SESSION_KEY = "attendflow_student";
+  const Calc = window.AttendanceCalc;
+  const Store = window.TrackerStore;
+  const PdfParser = window.PdfCalendarParser;
+
+  let currentStudent = null;
+  let state = null;
+  let calc = null;
+  let activeTab = "overview";
+  let calYear = new Date().getFullYear();
+  let calMonth = new Date().getMonth();
+  let bulkMode = false;
+  let selectedDates = new Set();
+  let modalDate = null;
+  let modalPeriods = [];
+  let saveTimer = null;
+
+  // Helpers
+  function esc(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function getSavedStudent() {
+    try {
+      const raw = localStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && parsed.rollNo && parsed.name ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function showError(msg) {
+    const el = document.getElementById("dash-error");
+    el.textContent = msg;
+    el.classList.remove("hidden");
+  }
+
+  function showNotice(msg) {
+    const el = document.getElementById("dash-notice");
+    el.textContent = msg;
+    el.classList.remove("hidden");
+    setTimeout(() => el.classList.add("hidden"), 4000);
+  }
+
+  function clearAlerts() {
+    document.getElementById("dash-error").classList.add("hidden");
+  }
+
+  function showConfirm(title, message) {
+    return new Promise((resolve) => {
+      const backdrop = document.getElementById("confirm-backdrop");
+      document.getElementById("confirm-title").textContent = title;
+      document.getElementById("confirm-message").textContent = message;
+      backdrop.classList.remove("hidden");
+
+      const okBtn = document.getElementById("confirm-ok");
+      const cancelBtn = document.getElementById("confirm-cancel");
+
+      function cleanup(val) {
+        backdrop.classList.add("hidden");
+        okBtn.removeEventListener("click", onOk);
+        cancelBtn.removeEventListener("click", onCancel);
+        resolve(val);
+      }
+      function onOk() { cleanup(true); }
+      function onCancel() { cleanup(false); }
+
+      okBtn.addEventListener("click", onOk);
+      cancelBtn.addEventListener("click", onCancel);
+    });
+  }
+
+  function updateClock() {
+    const now = new Date();
+    document.getElementById("today-date").textContent = now.toLocaleDateString(
+      undefined,
+      { weekday: "long", month: "long", day: "numeric", year: "numeric" }
+    );
+    document.getElementById("live-clock").textContent = now.toLocaleTimeString(
+      [],
+      { hour: "2-digit", minute: "2-digit" }
+    );
+  }
+
+  function persistAndRender() {
+    calc = Calc.calculateAll(state);
+    renderAll();
+
+    const syncEl = document.getElementById("sync-status");
+    syncEl.textContent = "Saving...";
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(async () => {
+      try {
+        const ok = await Store.saveState(currentStudent.rollNo, state);
+        syncEl.textContent = ok ? "Synced to Cloud" : "Saved Locally";
+      } catch {
+        syncEl.textContent = "Saved Locally";
+      }
+    }, 350);
+  }
+
+  // Status badge label
+  function statusBadgeText(level) {
+    if (level === "green") return "On Track (>=75%)";
+    if (level === "orange") return "Approaching 75%";
+    if (level === "red") return "Below 75%";
+    return "Incomplete Data";
+  }
+
+  // 1. OVERVIEW
+  function renderOverview() {
+    const todayStr = calc.todayStr;
+    const todayInfo = calc.dayMap[todayStr] || Calc.getDayBreakdown(todayStr, state);
+    document.getElementById("today-quick-sub").textContent = todayInfo.isWorking
+      ? `${todayStr} • ${todayInfo.regPresent} present, ${todayInfo.approvedOd} OD, ${todayInfo.absent} absent (${todayInfo.marked}/7 marked)`
+      : `${todayStr} • ${todayInfo.reason} (Non-working day)`;
+
+    const cards = [
+      {
+        label: "Attendance WITH OD",
+        value: Calc.formatPct(calc.pctWithOd),
+        sub: `${calc.attendedWithOd} / ${calc.conductedPeriods} periods`,
+        level: calc.statusWithOd,
+        pct: calc.pctWithOd,
+      },
+      {
+        label: "Attendance WITHOUT OD",
+        value: Calc.formatPct(calc.pctWithoutOd),
+        sub: `${calc.attendedWithoutOd} / ${calc.conductedPeriods} periods`,
+        level: calc.statusWithoutOd,
+        pct: calc.pctWithoutOd,
+      },
+      {
+        label: "Total Working Days",
+        value: String(calc.totalWorkingDays),
+        sub: `${calc.conductedWorkingDays} elapsed in semester`,
+      },
+      {
+        label: "Total Conducted Periods",
+        value: String(calc.conductedPeriods),
+        sub: "Marked periods up to today",
+      },
+      {
+        label: "Regular Present Periods",
+        value: String(calc.regularPresentPeriods),
+        sub: "Counted in both calculations",
+      },
+      {
+        label: "Absent Periods",
+        value: String(calc.absentPeriods),
+        sub: "Includes rejected OD periods",
+      },
+      {
+        label: "Approved OD Periods",
+        value: String(calc.approvedOdPeriods),
+        sub: `${calc.pendingOdPeriods} pending (excluded)`,
+      },
+      {
+        label: "Remaining Working Days",
+        value: String(calc.remainingWorkingDays),
+        sub: "Future working days in semester",
+      },
+      {
+        label: "Remaining Conducted Periods",
+        value: String(calc.remainingPeriods),
+        sub: "7 periods per remaining day",
+      },
+    ];
+
+    const grid = document.getElementById("overview-stats");
+    grid.innerHTML = cards
+      .map((c) => {
+        const cls = c.level ? `status-${c.level}` : "";
+        const pill = c.level
+          ? `<span class="pill pill-${c.level}">${statusBadgeText(c.level)}</span>`
+          : "";
+        const bar =
+          c.level !== undefined
+            ? `<div class="progress-track">
+                 <div class="progress-fill fill-${c.level}" style="width:${Math.min(100, c.pct || 0).toFixed(1)}%"></div>
+                 <div class="target-marker" title="75% Target"></div>
+               </div>`
+            : "";
+        return `
+          <div class="stat-card ${cls}">
+            <div class="stat-label"><span>${esc(c.label)}</span>${pill}</div>
+            <div class="stat-value ${c.level ? `text-${c.level}` : ""}">${esc(c.value)}</div>
+            <div class="stat-sub">${esc(c.sub)}</div>
+            ${bar}
+          </div>`;
+      })
+      .join("");
+
+    // Period Distribution Chart
+    const total = calc.conductedPeriods || 1;
+    const pPct = (calc.regularPresentPeriods / total) * 100;
+    const odPct = (calc.approvedOdPeriods / total) * 100;
+    const abPct = (calc.absentPeriods / total) * 100;
+
+    document.getElementById("overview-chart").innerHTML = `
+      <div class="tooltip-hint" style="margin-bottom:10px">
+        Breakdown of ${calc.conductedPeriods} conducted periods up to ${esc(calc.todayStr)}
+      </div>
+      <div style="margin-bottom:12px">
+        <div class="flex-row justify-between" style="font-size:0.82rem"><span>Regular Present</span><strong>${calc.regularPresentPeriods} (${pPct.toFixed(1)}%)</strong></div>
+        <div class="progress-track"><div class="progress-fill fill-green" style="width:${pPct.toFixed(1)}%"></div></div>
+      </div>
+      <div style="margin-bottom:12px">
+        <div class="flex-row justify-between" style="font-size:0.82rem"><span>Approved OD</span><strong>${calc.approvedOdPeriods} (${odPct.toFixed(1)}%)</strong></div>
+        <div class="progress-track"><div class="progress-fill fill-info" style="width:${odPct.toFixed(1)}%"></div></div>
+      </div>
+      <div>
+        <div class="flex-row justify-between" style="font-size:0.82rem"><span>Absent</span><strong>${calc.absentPeriods} (${abPct.toFixed(1)}%)</strong></div>
+        <div class="progress-track"><div class="progress-fill fill-red" style="width:${abPct.toFixed(1)}%"></div></div>
+      </div>`;
+
+    const gWith = calc.goalWithOd;
+    const gWithout = calc.goalWithoutOd;
+    document.getElementById("overview-progress").innerHTML = `
+      <div class="flex-row justify-between" style="font-size:0.84rem">
+        <span>Semester Elapsed (${esc(state.semester.startDate)} to ${esc(state.semester.endDate)})</span>
+        <strong>${calc.semesterProgress.toFixed(1)}%</strong>
+      </div>
+      <div class="progress-track" style="margin-bottom:16px">
+        <div class="progress-fill fill-info" style="width:${calc.semesterProgress.toFixed(1)}%"></div>
+      </div>
+      <div class="alert ${gWith.achievable ? "alert-success" : "alert-error"}" style="margin-bottom:10px">
+        <strong>WITH OD Goal:</strong> ${
+          gWith.requiredPeriods === 0
+            ? "You are already on track for 75%!"
+            : gWith.achievable
+              ? `Attend at least <strong>${gWith.minFullDays} full days</strong> (${gWith.requiredPeriods} periods) out of ${calc.remainingWorkingDays} remaining days.`
+              : `75% is not achievable (${gWith.requiredPeriods} periods needed, ${calc.remainingPeriods} left).`
+        }
+      </div>
+      <div class="alert ${gWithout.achievable ? "alert-info" : "alert-warn"}" style="margin-bottom:0">
+        <strong>WITHOUT OD Goal:</strong> ${
+          gWithout.requiredPeriods === 0
+            ? "Already on track for 75%!"
+            : gWithout.achievable
+              ? `Attend at least <strong>${gWithout.minFullDays} full days</strong> (${gWithout.requiredPeriods} periods) out of ${calc.remainingWorkingDays} remaining days.`
+              : `75% without OD is not achievable (${gWithout.requiredPeriods} needed, ${calc.remainingPeriods} left).`
+        }
+      </div>`;
+  }
+
+  // 2. ATTENDANCE CALENDAR
+  function renderCalendar() {
+    const weekdaysEl = document.getElementById("cal-weekdays");
+    weekdaysEl.innerHTML = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+      .map((w) => `<div class="cal-weekday">${w}</div>`)
+      .join("");
+
+    const monthDate = new Date(calYear, calMonth, 1);
+    document.getElementById("cal-month-label").textContent =
+      monthDate.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+    document.getElementById("cal-sem-range").textContent =
+      `Semester: ${state.semester.startDate} → ${state.semester.endDate}`;
+
+    const meta = state.calendarMeta;
+    document.getElementById("calendar-upload-status").textContent = meta
+      ? `Loaded: ${meta.fileName} (${Object.keys(state.extractedHolidays || {}).length} holidays detected). Click any date to edit.`
+      : "Upload your institution's academic calendar PDF to auto-detect semester dates and holidays.";
+
+    const firstDay = monthDate.getDay();
+    const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+    const grid = document.getElementById("cal-grid");
+    grid.innerHTML = "";
+
+    for (let i = 0; i < firstDay; i++) {
+      const empty = document.createElement("div");
+      empty.className = "cal-cell empty";
+      grid.appendChild(empty);
+    }
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dateStr = `${calYear}-${String(calMonth + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      const inRange =
+        dateStr >= state.semester.startDate && dateStr <= state.semester.endDate;
+      const b = calc.dayMap[dateStr] || Calc.getDayBreakdown(dateStr, state);
+
+      const cell = document.createElement("div");
+      const classes = ["cal-cell", `st-${b.status}`];
+      if (!inRange) classes.push("out-range");
+      if (dateStr === calc.todayStr) classes.push("is-today");
+      if (bulkMode && selectedDates.has(dateStr)) classes.push("selected");
+      cell.className = classes.join(" ");
+
+      let badgeText = "";
+      if (!b.isWorking) {
+        badgeText = b.reason;
+      } else if (b.marked > 0) {
+        badgeText = `${b.regPresent + b.approvedOd}/7`;
+      } else {
+        badgeText = dateStr > calc.todayStr ? "Upcoming" : "Unmarked";
+      }
+
+      const top = document.createElement("div");
+      top.className = "cal-day-top";
+      const numSpan = document.createElement("span");
+      numSpan.textContent = String(d);
+      const statusDot = document.createElement("span");
+      statusDot.style.fontSize = "0.68rem";
+      statusDot.textContent = b.isWorking ? (b.marked > 0 ? `${b.marked}p` : "") : "Hol";
+      top.append(numSpan, statusDot);
+
+      const bottom = document.createElement("div");
+      bottom.className = "cal-day-badge";
+      bottom.title = b.reason;
+      bottom.textContent = badgeText;
+
+      cell.append(top, bottom);
+      cell.addEventListener("click", () => {
+        if (bulkMode) {
+          if (selectedDates.has(dateStr)) selectedDates.delete(dateStr);
+          else selectedDates.add(dateStr);
+          document.getElementById("bulk-count").textContent = `${selectedDates.size} selected`;
+          renderCalendar();
+        } else {
+          openDayModal(dateStr);
+        }
+      });
+
+      grid.appendChild(cell);
+    }
+  }
+
+  // 7-PERIOD DAY MODAL
+  function openDayModal(dateStr) {
+    modalDate = dateStr;
+    const b = Calc.getDayBreakdown(dateStr, state);
+    modalPeriods = b.periods.slice();
+
+    document.getElementById("day-modal-title").textContent = dateStr;
+    document.getElementById("day-modal-sub").textContent = b.isWorking
+      ? "Working Day — mark up to 7 periods"
+      : `Holiday (${b.reason})`;
+
+    document.getElementById("day-note-input").value =
+      (state.dailyAttendance[dateStr] && state.dailyAttendance[dateStr].note) || "";
+
+    renderDayModalPeriods();
+    document.getElementById("day-modal-backdrop").classList.remove("hidden");
+  }
+
+  function renderDayModalPeriods() {
+    const container = document.getElementById("day-periods-container");
+    container.innerHTML = "";
+    let pCount = 0, aCount = 0, odCount = 0;
+
+    modalPeriods.forEach((st, idx) => {
+      if (st === "present") pCount++;
+      else if (st === "absent") aCount++;
+      else if (st === "od") odCount++;
+
+      const row = document.createElement("div");
+      row.className = "period-row";
+
+      const label = document.createElement("strong");
+      label.style.fontSize = "0.84rem";
+      label.textContent = `Period ${idx + 1}`;
+
+      const btns = document.createElement("div");
+      btns.className = "period-btns";
+      [
+        { key: "present", text: "Present" },
+        { key: "absent", text: "Absent" },
+        { key: "od", text: "OD" },
+        { key: "not_marked", text: "Clear" },
+      ].forEach((opt) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `p-btn ${st === opt.key ? `active-${opt.key}` : ""}`;
+        btn.textContent = opt.text;
+        btn.addEventListener("click", () => {
+          modalPeriods[idx] = opt.key;
+          renderDayModalPeriods();
+        });
+        btns.appendChild(btn);
+      });
+
+      row.append(label, btns);
+      container.appendChild(row);
+    });
+
+    document.getElementById("day-live-summary").textContent =
+      `Present: ${pCount}/7 • OD: ${odCount} • Absent: ${aCount}`;
+  }
+
+  // 3. ATTENDANCE PREDICTOR
+  function renderPredictor() {
+    const cards = [
+      {
+        title: "Predicted Attendance WITH OD",
+        currentPct: calc.pctWithOd,
+        predictedPct: calc.predictedWithOd,
+        expectedAttended: calc.expectedFinalWithOd,
+        achievable: calc.predictedWithOd !== null && calc.predictedWithOd >= 75,
+      },
+      {
+        title: "Predicted Attendance WITHOUT OD",
+        currentPct: calc.pctWithoutOd,
+        predictedPct: calc.predictedWithoutOd,
+        expectedAttended: calc.expectedFinalWithoutOd,
+        achievable: calc.predictedWithoutOd !== null && calc.predictedWithoutOd >= 75,
+      },
+    ];
+
+    document.getElementById("predictor-content").innerHTML = cards
+      .map((c) => {
+        const level = Calc.getStatusLevel(c.predictedPct);
+        return `
+          <div class="card">
+            <div class="flex-row justify-between" style="margin-bottom:10px">
+              <h3 class="card-title" style="margin:0">${esc(c.title)}</h3>
+              <span class="pill pill-${c.predictedPct === null ? "neutral" : c.achievable ? "green" : "red"}">
+                ${c.predictedPct === null ? "No Data" : c.achievable ? "75% Achievable" : "Below 75% Max"}
+              </span>
+            </div>
+            <div class="stat-value text-${level}" style="font-size:2rem">${Calc.formatPct(c.predictedPct)}</div>
+            <p class="tooltip-hint">If you attend all ${calc.remainingWorkingDays} remaining working days (${calc.remainingPeriods} periods)</p>
+            <div class="progress-track" style="margin:14px 0">
+              <div class="progress-fill fill-${level}" style="width:${Math.min(100, c.predictedPct || 0).toFixed(1)}%"></div>
+              <div class="target-marker"></div>
+            </div>
+            <div style="font-size:0.85rem; display:grid; gap:6px">
+              <div class="flex-row justify-between"><span>Current Attendance</span><strong>${Calc.formatPct(c.currentPct)}</strong></div>
+              <div class="flex-row justify-between"><span>Remaining Working Days</span><strong>${calc.remainingWorkingDays}</strong></div>
+              <div class="flex-row justify-between"><span>Remaining Scheduled Periods</span><strong>${calc.remainingPeriods}</strong></div>
+              <div class="flex-row justify-between"><span>Expected Final Attended Periods</span><strong>${c.expectedAttended} / ${calc.totalFinalPeriods}</strong></div>
+            </div>
+          </div>`;
+      })
+      .join("");
+  }
+
+  // 4. 75% ATTENDANCE GOAL
+  function renderGoal() {
+    const sections = [
+      {
+        title: "75% Goal — WITH OD",
+        currentPct: calc.pctWithOd,
+        g: calc.goalWithOd,
+      },
+      {
+        title: "75% Goal — WITHOUT OD",
+        currentPct: calc.pctWithoutOd,
+        g: calc.goalWithoutOd,
+      },
+    ];
+
+    document.getElementById("goal-content").innerHTML = sections
+      .map(({ title, currentPct, g }) => {
+        let bannerClass = "alert-success";
+        let headline = "";
+        if (calc.conductedPeriods === 0 && calc.remainingPeriods === 0) {
+          bannerClass = "alert-info";
+          headline = "Configure semester dates and working days in Settings to calculate your 75% goal.";
+        } else if (!g.achievable) {
+          bannerClass = "alert-error";
+          headline = `Achieving 75% is not possible under current rules (${g.requiredPeriods} periods required, only ${g.remainingPeriods} remaining).`;
+        } else if (g.requiredPeriods === 0) {
+          bannerClass = "alert-success";
+          headline = `You already meet the 75% target! You can safely miss up to ${g.maxMissableDays} full working days (${g.maxMissablePeriods} periods).`;
+        } else {
+          bannerClass = "alert-warn";
+          headline = `You must attend at least <strong>${g.minFullDays} full working days</strong> out of the remaining <strong>${g.remainingWorkingDays} days</strong> to reach 75% attendance.`;
+        }
+
+        return `
+          <div class="card">
+            <h3 class="card-title">${esc(title)}</h3>
+            <div class="alert ${bannerClass}">${headline}</div>
+            <div style="font-size:0.86rem; display:grid; gap:8px">
+              <div class="flex-row justify-between"><span>Current Attendance</span><strong>${Calc.formatPct(currentPct)}</strong></div>
+              <div class="flex-row justify-between"><span>Target Attendance</span><strong>75.00%</strong></div>
+              <div class="flex-row justify-between"><span>Remaining Working Days</span><strong>${g.remainingWorkingDays}</strong></div>
+              <div class="flex-row justify-between"><span>Remaining Periods</span><strong>${g.remainingPeriods}</strong></div>
+              <div class="flex-row justify-between"><span>Minimum Additional Periods Required</span><strong>${g.requiredPeriods}</strong></div>
+              <div class="flex-row justify-between"><span>Minimum Full Days Required (7 periods/day)</span><strong>${g.minFullDays}</strong></div>
+              <div class="flex-row justify-between"><span>Maximum Days That Can Be Missed</span><strong>${g.achievable ? g.maxMissableDays : 0} days (${g.maxMissablePeriods} periods)</strong></div>
+              <div class="flex-row justify-between"><span>Remaining Attendance Margin</span><strong class="${g.marginPeriods >= 0 ? "text-green" : "text-red"}">${g.marginPeriods >= 0 ? `+${g.marginPeriods}` : g.marginPeriods} periods</strong></div>
+              <div class="flex-row justify-between"><span>75% Goal Achievable</span><strong>${g.achievable ? "Yes" : "No"}</strong></div>
+            </div>
+          </div>`;
+      })
+      .join("");
+  }
+
+  // 5. ON DUTY MANAGER
+  function renderOd() {
+    const entries = (state.odEntries || []).slice().sort((a, b) => b.date.localeCompare(a.date));
+    let approved = 0, pending = 0, rejected = 0;
+    entries.forEach((e) => {
+      const p = Number(e.periodsCovered) || 0;
+      if (e.status === "approved") approved += p;
+      else if (e.status === "pending") pending += p;
+      else if (e.status === "rejected") rejected += p;
+    });
+
+    document.getElementById("od-summary").innerHTML = `
+      <div style="display:grid; gap:10px; font-size:0.86rem">
+        <div class="flex-row justify-between"><span>Approved OD Periods (counted in WITH OD)</span><span class="pill pill-green">${approved} periods</span></div>
+        <div class="flex-row justify-between"><span>Pending OD Periods (excluded until approved)</span><span class="pill pill-orange">${pending} periods</span></div>
+        <div class="flex-row justify-between"><span>Rejected OD Periods (counted as absent)</span><span class="pill pill-red">${rejected} periods</span></div>
+      </div>
+      <div class="alert alert-info" style="margin-top:14px; margin-bottom:0">
+        Approved OD counts in <strong>WITH OD</strong> only. Duplicate/overlapping OD exceeding 7 periods on the same date is prevented automatically.
+      </div>`;
+
+    const tbody = document.getElementById("od-tbody");
+    const emptyEl = document.getElementById("od-empty");
+    tbody.innerHTML = "";
+
+    if (entries.length === 0) {
+      emptyEl.classList.remove("hidden");
+      return;
+    }
+    emptyEl.classList.add("hidden");
+
+    entries.forEach((entry) => {
+      const tr = document.createElement("tr");
+      const statusCls =
+        entry.status === "approved"
+          ? "pill-green"
+          : entry.status === "pending"
+            ? "pill-orange"
+            : "pill-red";
+
+      tr.innerHTML = `
+        <td>${esc(entry.date)}</td>
+        <td>${esc(entry.periodsCovered)} / 7</td>
+        <td>${esc(entry.reason)}</td>
+        <td>${esc(entry.description || "—")}</td>
+        <td><span class="pill ${statusCls}" style="text-transform:capitalize">${esc(entry.status)}</span></td>
+        <td class="no-print"></td>`;
+
+      const actionTd = tr.lastElementChild;
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "btn btn-secondary btn-sm";
+      editBtn.textContent = "Edit";
+      editBtn.style.marginRight = "6px";
+      editBtn.addEventListener("click", () => {
+        document.getElementById("od-edit-id").value = entry.id;
+        document.getElementById("od-date").value = entry.date;
+        document.getElementById("od-periods").value = String(entry.periodsCovered);
+        document.getElementById("od-reason").value = entry.reason;
+        document.getElementById("od-desc").value = entry.description || "";
+        document.getElementById("od-status").value = entry.status;
+        document.getElementById("od-form-title").textContent = "Edit On Duty (OD) Entry";
+        document.getElementById("od-cancel-btn").classList.remove("hidden");
+      });
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "btn btn-danger btn-sm";
+      delBtn.textContent = "Delete";
+      delBtn.addEventListener("click", async () => {
+        const ok = await showConfirm("Delete OD Entry", `Delete OD entry on ${entry.date}?`);
+        if (!ok) return;
+        state.odEntries = state.odEntries.filter((x) => x.id !== entry.id);
+        persistAndRender();
+      });
+
+      actionTd.append(editBtn, delBtn);
+      tbody.appendChild(tr);
+    });
+  }
+
+  // 6. ATTENDANCE HISTORY
+  function renderHistory() {
+    const filter = document.getElementById("history-filter").value;
+    const search = document.getElementById("history-search").value.trim().toLowerCase();
+    const tbody = document.getElementById("history-tbody");
+    const emptyEl = document.getElementById("history-empty");
+    tbody.innerHTML = "";
+
+    const dates = Object.keys(calc.dayMap).sort().reverse();
+    const rows = dates
+      .map((d) => calc.dayMap[d])
+      .filter((b) => {
+        if (filter !== "all" && b.status !== filter) return false;
+        if (search) {
+          const note = ((state.dailyAttendance[b.dateStr] && state.dailyAttendance[b.dateStr].note) || "").toLowerCase();
+          return b.dateStr.includes(search) || b.reason.toLowerCase().includes(search) || note.includes(search);
+        }
+        return true;
+      });
+
+    if (rows.length === 0) {
+      emptyEl.classList.remove("hidden");
+      return;
+    }
+    emptyEl.classList.add("hidden");
+
+    rows.forEach((b) => {
+      const tr = document.createElement("tr");
+      tr.className = "clickable-row";
+      const note = (state.dailyAttendance[b.dateStr] && state.dailyAttendance[b.dateStr].note) || "—";
+      const pillCls =
+        b.status === "present"
+          ? "pill-green"
+          : b.status === "partial"
+            ? "pill-orange"
+            : b.status === "absent"
+              ? "pill-red"
+              : b.status === "od"
+                ? "pill-info"
+                : "pill-neutral";
+
+      tr.innerHTML = `
+        <td><strong>${esc(b.dateStr)}</strong></td>
+        <td>${esc(b.isWorking ? "Working" : b.reason)}</td>
+        <td>${b.regPresent}</td>
+        <td>${b.approvedOd}</td>
+        <td>${b.absent}</td>
+        <td>${b.isWorking ? `${b.marked} / 7` : "—"}</td>
+        <td><span class="pill ${pillCls}" style="text-transform:capitalize">${esc(b.status.replace("_", " "))}</span></td>
+        <td>${esc(note)}</td>`;
+
+      tr.addEventListener("click", () => openDayModal(b.dateStr));
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderAll() {
+    renderOverview();
+    renderCalendar();
+    renderPredictor();
+    renderGoal();
+    renderOd();
+    renderHistory();
+  }
+
+  // Event Wiring
+  function bindEvents() {
+    // Tabs
+    document.querySelectorAll(".nav-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeTab = btn.dataset.tab;
+        document.querySelectorAll(".nav-tab").forEach((t) => {
+          const isAct = t.dataset.tab === activeTab;
+          t.classList.toggle("active", isAct);
+          t.setAttribute("aria-selected", String(isAct));
+        });
+        document.querySelectorAll(".tab-panel").forEach((panel) => {
+          panel.classList.toggle("hidden", panel.id !== `tab-${activeTab}`);
+        });
+      });
+    });
+
+    // Sign out
+    document.getElementById("signout-btn").addEventListener("click", () => {
+      localStorage.removeItem(SESSION_KEY);
+      window.location.replace("index.html");
+    });
+
+    // Overview quick actions
+    document.getElementById("quick-present-btn").addEventListener("click", () => {
+      const d = calc.todayStr;
+      state.dailyAttendance[d] = {
+        ...(state.dailyAttendance[d] || {}),
+        periods: Array(7).fill("present"),
+      };
+      persistAndRender();
+    });
+    document.getElementById("quick-absent-btn").addEventListener("click", () => {
+      const d = calc.todayStr;
+      state.dailyAttendance[d] = {
+        ...(state.dailyAttendance[d] || {}),
+        periods: Array(7).fill("absent"),
+      };
+      persistAndRender();
+    });
+    document.getElementById("quick-edit-btn").addEventListener("click", () => {
+      openDayModal(calc.todayStr);
+    });
+
+    // Calendar navigation & bulk mode
+    document.getElementById("cal-prev").addEventListener("click", () => {
+      calMonth--;
+      if (calMonth < 0) { calMonth = 11; calYear--; }
+      renderCalendar();
+    });
+    document.getElementById("cal-next").addEventListener("click", () => {
+      calMonth++;
+      if (calMonth > 11) { calMonth = 0; calYear++; }
+      renderCalendar();
+    });
+    document.getElementById("cal-today").addEventListener("click", () => {
+      const now = new Date();
+      calYear = now.getFullYear();
+      calMonth = now.getMonth();
+      renderCalendar();
+    });
+
+    document.getElementById("bulk-toggle-btn").addEventListener("click", () => {
+      bulkMode = !bulkMode;
+      selectedDates.clear();
+      document.getElementById("bulk-bar").classList.toggle("hidden", !bulkMode);
+      document.getElementById("bulk-toggle-btn").textContent = bulkMode ? "Exit Bulk Select" : "Bulk Select Dates";
+      document.getElementById("bulk-count").textContent = "0 selected";
+      renderCalendar();
+    });
+
+    document.querySelectorAll("[data-bulk]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (selectedDates.size === 0) return;
+        const action = btn.dataset.bulk;
+        selectedDates.forEach((d) => {
+          if (action === "present") {
+            state.dailyAttendance[d] = { ...(state.dailyAttendance[d] || {}), periods: Array(7).fill("present") };
+          } else if (action === "absent") {
+            state.dailyAttendance[d] = { ...(state.dailyAttendance[d] || {}), periods: Array(7).fill("absent") };
+          } else if (action === "clear") {
+            delete state.dailyAttendance[d];
+          }
+        });
+        selectedDates.clear();
+        document.getElementById("bulk-count").textContent = "0 selected";
+        persistAndRender();
+      });
+    });
+
+    // Day modal controls
+    document.getElementById("day-modal-close").addEventListener("click", () => {
+      document.getElementById("day-modal-backdrop").classList.add("hidden");
+    });
+    document.getElementById("day-all-present").addEventListener("click", () => {
+      modalPeriods = Array(7).fill("present");
+      renderDayModalPeriods();
+    });
+    document.getElementById("day-all-absent").addEventListener("click", () => {
+      modalPeriods = Array(7).fill("absent");
+      renderDayModalPeriods();
+    });
+    document.getElementById("day-clear").addEventListener("click", () => {
+      modalPeriods = Array(7).fill("not_marked");
+      renderDayModalPeriods();
+    });
+    document.getElementById("day-save-btn").addEventListener("click", () => {
+      if (!modalDate) return;
+      const note = document.getElementById("day-note-input").value.trim();
+      const hasAny = modalPeriods.some((p) => p !== "not_marked") || note;
+      if (hasAny) {
+        state.dailyAttendance[modalDate] = { periods: modalPeriods.slice(), note };
+      } else {
+        delete state.dailyAttendance[modalDate];
+      }
+      document.getElementById("day-modal-backdrop").classList.add("hidden");
+      persistAndRender();
+    });
+
+    // OD Form
+    document.getElementById("od-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      clearAlerts();
+      const editId = document.getElementById("od-edit-id").value;
+      const date = document.getElementById("od-date").value;
+      const periodsCovered = Number(document.getElementById("od-periods").value);
+      const reason = document.getElementById("od-reason").value.trim();
+      const description = document.getElementById("od-desc").value.trim();
+      const status = document.getElementById("od-status").value;
+
+      const existingSameDate = (state.odEntries || []).filter(
+        (x) => x.date === date && x.id !== editId
+      );
+      const totalExistingPeriods = existingSameDate.reduce(
+        (acc, x) => acc + (Number(x.periodsCovered) || 0),
+        0
+      );
+      if (totalExistingPeriods + periodsCovered > 7) {
+        showError(`Total OD periods on ${date} cannot exceed 7.`);
+        return;
+      }
+      if (existingSameDate.some((x) => x.reason.toLowerCase() === reason.toLowerCase())) {
+        showError(`Duplicate OD entry for "${reason}" on ${date}.`);
+        return;
+      }
+
+      if (editId) {
+        state.odEntries = state.odEntries.map((x) =>
+          x.id === editId ? { ...x, date, periodsCovered, reason, description, status } : x
+        );
+      } else {
+        state.odEntries.push({
+          id: `od_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          date,
+          periodsCovered,
+          reason,
+          description,
+          status,
+        });
+      }
+
+      document.getElementById("od-form").reset();
+      document.getElementById("od-edit-id").value = "";
+      document.getElementById("od-form-title").textContent = "Add On Duty (OD) Entry";
+      document.getElementById("od-cancel-btn").classList.add("hidden");
+      persistAndRender();
+    });
+
+    document.getElementById("od-cancel-btn").addEventListener("click", () => {
+      document.getElementById("od-form").reset();
+      document.getElementById("od-edit-id").value = "";
+      document.getElementById("od-form-title").textContent = "Add On Duty (OD) Entry";
+      document.getElementById("od-cancel-btn").classList.add("hidden");
+    });
+
+    // History filter & export
+    document.getElementById("history-filter").addEventListener("change", renderHistory);
+    document.getElementById("history-search").addEventListener("input", renderHistory);
+    document.getElementById("export-csv-btn").addEventListener("click", () => {
+      Store.exportCsv(currentStudent, state, calc);
+    });
+    document.getElementById("export-pdf-btn").addEventListener("click", () => {
+      window.print();
+    });
+  }
+
+  async function init() {
+    updateClock();
+    setInterval(updateClock, 30000);
+
+    currentStudent = getSavedStudent();
+    if (!currentStudent) {
+      window.location.replace("index.html");
+      return;
+    }
+
+    document.getElementById("user-roll").textContent = `Roll No: ${currentStudent.rollNo}`;
+    document.getElementById("welcome-heading").textContent = `Good morning, ${currentStudent.name}!`;
+    document.getElementById("od-date").value = Calc.toDateStr(new Date());
+
+    const loaded = await Store.loadState(currentStudent.rollNo);
+    state = loaded.state;
+    document.getElementById("sync-status").textContent = loaded.synced
+      ? "Synced to Cloud"
+      : "Local Cache";
+
+    calc = Calc.calculateAll(state);
+    bindEvents();
+    renderAll();
+  }
+
+  init();
+})();

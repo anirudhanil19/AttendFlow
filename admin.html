@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AttendFlow — Admin Portal</title>
+  <link rel="stylesheet" href="css/admin.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-dot" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+            <path d="M2 17l10 5 10-5"></path>
+            <path d="M2 12l10 5 10-5"></path>
+          </svg>
+        </div>
+        <div>
+          <h1>AttendFlow Admin</h1>
+          <p id="admin-subtitle">AMOLED Student Roster Monitor</p>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:8px; align-items:center">
+        <button id="refresh-btn" type="button" class="btn">Refresh</button>
+        <button id="admin-signout-btn" type="button" class="btn btn-neon">Sign Out</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="admin-tabs" role="tablist">
+      <button class="admin-tab active" data-admin-tab="roster" type="button">Student Roster</button>
+      <button class="admin-tab" data-admin-tab="settings" type="button">Settings (Admin Only)</button>
+    </div>
+
+    <div id="admin-notice" class="admin-notice hidden"></div>
+    <div id="admin-error" class="empty-state hidden" style="color: var(--red); border-color: var(--red-border); margin-bottom:16px"></div>
+
+    <!-- ROSTER PANEL -->
+    <section id="admin-panel-roster">
+      <section id="summary-grid" class="summary-grid"></section>
+
+      <div class="toolbar">
+        <input
+          id="student-search"
+          type="search"
+          class="search-input"
+          placeholder="Search by Roll No or Name..."
+        />
+
+        <div class="filter-group" role="group" aria-label="Filter students">
+          <button class="filter-chip active" data-filter="all" type="button">All</button>
+          <button class="filter-chip" data-filter="green" type="button">&ge; 75% (Green)</button>
+          <button class="filter-chip" data-filter="red" type="button">&lt; 75% (Red)</button>
+          <button class="filter-chip" data-filter="neutral" type="button">No Data</button>
+        </div>
+      </div>
+
+      <section id="pills-list" class="pills-list"></section>
+      <div id="pills-empty" class="empty-state hidden">No students match the current filter.</div>
+    </section>
+
+    <!-- SETTINGS PANEL (ADMIN ONLY) -->
+    <section id="admin-panel-settings" class="hidden">
+      <div class="admin-card">
+        <h3>Academic Calendar PDF Upload</h3>
+        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px">
+          <span id="admin-cal-status" style="font-size:0.84rem; color:var(--text-muted)">
+            Upload the official academic calendar PDF to apply semester dates and holidays for all students.
+          </span>
+          <div>
+            <input id="admin-pdf-input" type="file" accept=".pdf,.txt,.csv" class="hidden" />
+            <button id="admin-pdf-btn" type="button" class="btn btn-neon">Upload Calendar PDF</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-grid">
+        <div class="admin-card">
+          <h3>Semester &amp; Weekend Rules</h3>
+          <form id="admin-settings-form">
+            <div class="field">
+              <label for="admin-sem-start">Semester Start Date</label>
+              <input id="admin-sem-start" type="date" class="admin-input" required />
+            </div>
+            <div class="field">
+              <label for="admin-sem-end">Semester End Date</label>
+              <input id="admin-sem-end" type="date" class="admin-input" required />
+            </div>
+            <div class="field">
+              <label style="display:flex; align-items:center; gap:8px; cursor:pointer">
+                <input id="admin-sundays-off" type="checkbox" checked />
+                <span>Sundays are non-working days</span>
+              </label>
+            </div>
+            <div class="field">
+              <label for="admin-saturdays-off">Saturday Schedule</label>
+              <select id="admin-saturdays-off" class="admin-input">
+                <option value="all">All Saturdays Off</option>
+                <option value="2nd_4th">2nd &amp; 4th Saturdays Off</option>
+                <option value="none">All Saturdays Working</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-neon">Save Global Settings</button>
+          </form>
+        </div>
+
+        <div class="admin-card">
+          <h3>Manual Holiday / Working Day Override</h3>
+          <form id="admin-override-form">
+            <div class="field">
+              <label for="admin-ov-date">Date</label>
+              <input id="admin-ov-date" type="date" class="admin-input" required />
+            </div>
+            <div class="field">
+              <label for="admin-ov-type">Day Type</label>
+              <select id="admin-ov-type" class="admin-input">
+                <option value="holiday">Holiday (Non-working)</option>
+                <option value="working">Working Day</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="admin-ov-label">Label / Reason</label>
+              <input id="admin-ov-label" type="text" class="admin-input" placeholder="e.g. College Day / Compensatory Working Day" />
+            </div>
+            <button type="submit" class="btn">Apply Override</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="admin-card">
+        <h3>Active Overrides &amp; Extracted Holidays</h3>
+        <div id="admin-overrides-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/calculator.js"></script>
+  <script src="js/pdf-calendar.js"></script>
+  <script src="js/tracker-store.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>

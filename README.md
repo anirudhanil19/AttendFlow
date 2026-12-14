@@ -1,36 +1,46 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AttendFlow — Static Attendance Tracking Base
 
-## Getting Started
+A lightweight static HTML/CSS/JavaScript attendance tracking starter starting with `index.html`, connected to **Supabase** (Auth + Postgres with RLS) and ready for **Vercel** deployment.
 
-First, run the development server:
+## Structure
+
+- `index.html` — Login & Create Account page (redirects to `dashboard.html` when signed in)
+- `dashboard.html` — Protected Attendance Dashboard (Check-In / Check-Out, 30-day stats, history table)
+- `css/styles.css` — Responsive styles with automatic light/dark mode
+- `js/config.js` — Your `SUPABASE_URL` and `SUPABASE_ANON_KEY`
+- `js/supabase-client.js` — Initializes the Supabase JS client
+- `js/auth.js` — Sign-in, sign-up, and session redirect logic
+- `js/dashboard.js` — Attendance Check-In, Check-Out, stats, and history logic
+- `supabase/schema.sql` — Database tables (`profiles`, `attendance_records`) + Row Level Security policies
+- `vercel.json` — Static Vercel configuration
+
+## 1. Supabase Setup
+
+1. Create a project at [supabase.com](https://supabase.com).
+2. Open **SQL Editor** in your Supabase dashboard and run `supabase/schema.sql`.
+3. Open **Project Settings → API** and copy your **Project URL** and **anon public key**.
+4. Paste them into `js/config.js`.
+5. In **Authentication → URL Configuration**, add your local URL and your Vercel URL (`https://your-app.vercel.app/**`) to **Redirect URLs**.
+
+## 2. Run Locally
+
+Serve the folder with any static server, for example:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npx serve .
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Then open `http://localhost:3000`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 3. Deploy to Vercel
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Option A: Vercel Dashboard
+1. Push this repository to GitHub/GitLab/Bitbucket.
+2. Import the repository at [vercel.com/new](https://vercel.com/new) (Framework Preset: **Other** / static).
+3. Click **Deploy**.
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### Option B: Vercel CLI
+```bash
+npm i -g vercel
+vercel --prod
+```
