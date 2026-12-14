@@ -1,8 +1,8 @@
 (function (global) {
   function defaultSemesterDates() {
     return {
-      startDate: "2027-01-04",
-      endDate: "2027-05-07",
+      startDate: "2026-12-01",
+      endDate: "2027-04-06",
     };
   }
 
@@ -15,7 +15,9 @@
       },
       calendarMeta: null,
       extractedHolidays: {},
-      calendarOverrides: {},
+      calendarOverrides: {
+        "2026-12-25": { type: "holiday", label: "Christmas Holiday" },
+      },
       dailyAttendance: {},
       odEntries: [],
     };

@@ -9,8 +9,8 @@
   let studentsData = [];
   let currentFilter = "all";
   let searchQuery = "";
-  let adminCalYear = 2027;
-  let adminCalMonth = 0; // Jan 2027 default semester start
+  let adminCalYear = 2026;
+  let adminCalMonth = 11; // Dec 2026 semester start
   const openRolls = new Set();
 
   function esc(str) {
