@@ -19,13 +19,16 @@
           <strong>AttendFlow</strong>
           <div id="user-roll" class="topbar-email">Loading...</div>
         </div>
+        <span id="sync-status" class="sync-badge">Synced</span>
       </div>
 
       <div class="topbar-actions">
         <button class="theme-toggle" type="button" aria-label="Switch to dark theme" title="Switch theme">
           <span class="theme-toggle-icon" aria-hidden="true">☾</span><span class="theme-toggle-label">Dark</span>
         </button>
-        <span id="sync-status" class="sync-badge">Synced</span>
+        <button id="reset-attendance-btn" type="button" class="btn btn-secondary btn-sm">
+          Reset Data
+        </button>
         <button id="signout-btn" type="button" class="btn btn-secondary btn-sm">
           Sign Out
         </button>
@@ -359,6 +362,29 @@
       <div class="flex-row" style="justify-content: flex-end; margin-top: 18px">
         <button id="confirm-cancel" type="button" class="btn btn-secondary btn-sm">Cancel</button>
         <button id="confirm-ok" type="button" class="btn btn-danger btn-sm">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESET ATTENDANCE MODAL -->
+  <div id="reset-modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reset-modal-title">
+    <div class="modal" style="max-width: 420px">
+      <h3 id="reset-modal-title" style="margin-top: 0">Reset All Attendance Data</h3>
+      <p class="tooltip-hint" style="font-size: 0.86rem; margin-bottom: 14px">
+        This will permanently erase all your marked daily attendance and On Duty entries. Type <strong>RESET</strong> below to confirm.
+      </p>
+      <div class="field">
+        <input
+          id="reset-confirm-input"
+          type="text"
+          class="input"
+          placeholder="Type RESET to confirm"
+          autocomplete="off"
+        />
+      </div>
+      <div class="flex-row" style="justify-content: flex-end; margin-top: 14px">
+        <button id="reset-modal-cancel" type="button" class="btn btn-secondary btn-sm">Cancel</button>
+        <button id="reset-modal-ok" type="button" class="btn btn-danger btn-sm" disabled>Reset Everything</button>
       </div>
     </div>
   </div>

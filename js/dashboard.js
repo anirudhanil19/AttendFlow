@@ -869,6 +869,35 @@
       window.location.replace("index.html");
     });
 
+    // Reset all attendance data (requires typing RESET)
+    const resetBackdrop = document.getElementById("reset-modal-backdrop");
+    const resetInput = document.getElementById("reset-confirm-input");
+    const resetOkBtn = document.getElementById("reset-modal-ok");
+
+    document.getElementById("reset-attendance-btn").addEventListener("click", () => {
+      resetInput.value = "";
+      resetOkBtn.disabled = true;
+      resetBackdrop.classList.remove("hidden");
+      resetInput.focus();
+    });
+
+    resetInput.addEventListener("input", () => {
+      resetOkBtn.disabled = resetInput.value.trim() !== "RESET";
+    });
+
+    document.getElementById("reset-modal-cancel").addEventListener("click", () => {
+      resetBackdrop.classList.add("hidden");
+    });
+
+    resetOkBtn.addEventListener("click", () => {
+      if (resetInput.value.trim() !== "RESET") return;
+      state.dailyAttendance = {};
+      state.odEntries = [];
+      resetBackdrop.classList.add("hidden");
+      persistAndRender();
+      showNotice("All attendance data has been reset.");
+    });
+
     // Overview quick actions
     document.getElementById("quick-present-btn").addEventListener("click", () => {
       const d = calc.todayStr;
