@@ -17,6 +17,7 @@
   let predUnit = "periods"; // 'periods' | 'days'
   let predPresentPeriods = 0;
   let predLeavePeriods = 0;
+  let showFutureHistory = false;
   let saveTimer = null;
 
   // Helpers
@@ -361,7 +362,7 @@
       numSpan.textContent = String(d);
       const statusDot = document.createElement("span");
       statusDot.style.fontSize = "0.68rem";
-      statusDot.textContent = b.isWorking ? (b.marked > 0 ? `${b.marked}p` : "") : "Hol";
+      statusDot.textContent = b.isWorking ? (b.marked > 0 ? `${b.marked}P` : "") : "Hol";
       top.append(numSpan, statusDot);
 
       const bottom = document.createElement("div");
@@ -708,10 +709,12 @@
     const search = document.getElementById("history-search").value.trim().toLowerCase();
     const tbody = document.getElementById("history-tbody");
     const emptyEl = document.getElementById("history-empty");
+    const futureBar = document.getElementById("future-history-bar");
+    const futureBtn = document.getElementById("toggle-future-history");
     tbody.innerHTML = "";
 
-    const dates = Object.keys(calc.dayMap).sort().reverse();
-    const rows = dates
+    const dates = Object.keys(calc.dayMap).sort();
+    const allFiltered = dates
       .map((d) => calc.dayMap[d])
       .filter((b) => {
         if (filter !== "all" && b.status !== filter) return false;
@@ -722,13 +725,27 @@
         return true;
       });
 
-    if (rows.length === 0) {
+    const pastRows = allFiltered.filter((b) => b.dateStr <= calc.todayStr);
+    const futureRows = allFiltered.filter((b) => b.dateStr > calc.todayStr);
+
+    if (futureRows.length > 0) {
+      futureBar.classList.remove("hidden");
+      futureBtn.innerHTML = showFutureHistory
+        ? `&#9662; Hide Future Dates (${futureRows.length})`
+        : `&#9656; Show Future Dates (${futureRows.length})`;
+    } else {
+      futureBar.classList.add("hidden");
+    }
+
+    const visibleRows = showFutureHistory ? [...pastRows, ...futureRows] : pastRows;
+
+    if (visibleRows.length === 0) {
       emptyEl.classList.remove("hidden");
       return;
     }
     emptyEl.classList.add("hidden");
 
-    rows.forEach((b) => {
+    visibleRows.forEach((b) => {
       const tr = document.createElement("tr");
       tr.className = "clickable-row";
       const note = (state.dailyAttendance[b.dateStr] && state.dailyAttendance[b.dateStr].note) || "—";
@@ -1050,9 +1067,13 @@
       document.getElementById("od-cancel-btn").classList.add("hidden");
     });
 
-    // History filter & export
+    // History filter, future toggle & export
     document.getElementById("history-filter").addEventListener("change", renderHistory);
     document.getElementById("history-search").addEventListener("input", renderHistory);
+    document.getElementById("toggle-future-history").addEventListener("click", () => {
+      showFutureHistory = !showFutureHistory;
+      renderHistory();
+    });
     document.getElementById("export-csv-btn").addEventListener("click", () => {
       Store.exportCsv(currentStudent, state, calc);
     });
