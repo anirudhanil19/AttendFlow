@@ -565,3 +565,67 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Mobile Responsive Optimizations */
+@media (max-width: 640px) {
+  .topbar-inner {
+    padding: 12px 14px;
+  }
+
+  .container {
+    padding: 16px 12px 48px;
+  }
+
+  .summary-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .settings-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .search-input {
+    width: 100%;
+  }
+
+  .pill-header {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+
+  .pill-left {
+    gap: 8px;
+  }
+
+  .pill-roll {
+    font-size: 0.72rem;
+    padding: 3px 8px;
+  }
+
+  .pill-name {
+    font-size: 0.86rem;
+  }
+
+  .pill-pct {
+    font-size: 0.8rem;
+    padding: 4px 9px;
+  }
+
+  .pill-body {
+    padding: 0 14px 16px;
+  }
+
+  .detail-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .admin-cal-grid {
+    gap: 4px;
+  }
+
+  .admin-cal-cell {
+    min-height: 50px;
+    padding: 4px;
+  }
+}

@@ -715,7 +715,6 @@
     const wStats = Array.from({ length: 7 }, () => ({ attended: 0, total: 0 }));
 
     Object.keys(calc.dayMap).forEach((d) => {
-      if (d > calc.todayStr) return;
       const b = calc.dayMap[d];
       if (!b.isWorking || b.marked === 0) return;
 

@@ -1835,3 +1835,85 @@ html:has(body.student-dashboard) *::-webkit-scrollbar-thumb {
 }
 html:has(body.student-login) *::-webkit-scrollbar-thumb:hover,
 html:has(body.student-dashboard) *::-webkit-scrollbar-thumb:hover { background-color: rgba(240,212,143,.78); }
+
+/* Mobile Responsive Optimizations */
+@media (max-width: 640px) {
+  .topbar-inner {
+    padding: 10px 14px;
+  }
+
+  .sync-badge {
+    display: none;
+  }
+
+  .container {
+    padding: 16px 12px 48px;
+  }
+
+  .page-header h2 {
+    font-size: 1.25rem;
+  }
+
+  .grid-2,
+  .stats-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .card {
+    padding: 16px;
+    border-radius: 14px;
+  }
+
+  .nav-tab {
+    padding: 7px 11px;
+    font-size: 0.78rem;
+  }
+
+  .cal-month-label {
+    min-width: 110px;
+    font-size: 0.94rem;
+  }
+
+  .cal-grid {
+    gap: 4px;
+  }
+
+  .cal-cell {
+    min-height: 52px;
+    padding: 4px 5px;
+    border-radius: 8px;
+  }
+
+  .modal {
+    padding: 16px;
+    border-radius: 16px;
+  }
+
+  .period-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .period-btns {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .p-btn {
+    padding: 6px 4px;
+    text-align: center;
+  }
+
+  #history-search {
+    width: 100% !important;
+  }
+}
+
+@media (max-width: 400px) {
+  .auth-demo-row {
+    grid-template-columns: 1fr;
+  }
+}

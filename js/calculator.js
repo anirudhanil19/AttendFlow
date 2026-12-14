@@ -204,13 +204,16 @@
       if (!b.isWorking) return;
       totalWorkingDays++;
 
-      if (d <= todayStr) {
+      if (d <= todayStr || b.marked > 0 || b.pendingOd > 0) {
         conductedWorkingDays++;
         conductedPeriods += b.marked;
         regularPresentPeriods += b.regPresent;
         approvedOdPeriods += b.approvedOd;
         pendingOdPeriods += b.pendingOd;
         absentPeriods += b.absent;
+        if (d > todayStr && b.marked < PERIODS_PER_DAY) {
+          remainingPeriods += PERIODS_PER_DAY - b.marked;
+        }
       } else {
         remainingWorkingDays++;
         remainingPeriods += PERIODS_PER_DAY;
