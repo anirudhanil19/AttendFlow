@@ -76,24 +76,12 @@
     });
   }
 
-  function redirectAfterBoot(targetUrl) {
-    if (document.getElementById("ghost-intro")) {
-      window.addEventListener(
-        "ghost-intro:done",
-        () => window.location.replace(targetUrl),
-        { once: true }
-      );
-    } else {
-      window.location.replace(targetUrl);
-    }
-  }
-
   if (!window.isSupabaseConfigured()) {
     configWarning.classList.remove("hidden");
   } else if (getSavedAdmin()) {
-    redirectAfterBoot("admin.html");
+    window.location.replace("admin.html");
   } else if (getSavedStudent()) {
-    redirectAfterBoot("dashboard.html");
+    window.location.replace("dashboard.html");
   }
 
   form.addEventListener("submit", async (e) => {
@@ -132,8 +120,8 @@
           ADMIN_SESSION_KEY,
           JSON.stringify({ username: username.toLowerCase(), name: adminName })
         );
-        showSuccess(`Welcome, ${adminName}! Opening Admin Portal...`);
-        setTimeout(() => window.location.replace("admin.html"), 700);
+        sessionStorage.setItem("ghost_admin_intro", "1");
+        window.location.replace("admin.html");
         return;
       }
 
@@ -155,13 +143,13 @@
       }
 
       localStorage.removeItem(ADMIN_SESSION_KEY);
+      sessionStorage.removeItem("ghost_admin_intro");
       localStorage.setItem(
         SESSION_KEY,
         JSON.stringify({ rollNo: username, name: studentName })
       );
 
-      showSuccess(`Good morning, ${studentName}!`);
-      setTimeout(() => window.location.replace("dashboard.html"), 900);
+      window.location.replace("dashboard.html");
     } catch {
       showError("An unexpected error occurred. Please try again.");
     } finally {
