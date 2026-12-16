@@ -1,0 +1,104 @@
+/* GHOST Cinematic Login Intro — Pure AMOLED Black & White */
+#ghost-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: #000000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow: hidden;
+  pointer-events: all;
+  will-change: opacity, transform;
+}
+
+#ghost-intro.is-exiting {
+  opacity: 0;
+  transform: translateY(-10px) scale(0.985);
+  transition: opacity 500ms cubic-bezier(0.22, 1, 0.36, 1),
+              transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.ghost-stage {
+  width: min(86vw, 720px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  will-change: filter, transform, opacity;
+  transition: filter 450ms ease;
+}
+
+.ghost-stage.is-locked {
+  filter: drop-shadow(0 0 18px rgba(255, 255, 255, 0.28));
+}
+
+.ghost-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+/* Stage 1: Wolf Reveal (600ms) */
+#ghost-wolf {
+  opacity: 0;
+  transform: scale(0.92);
+  transform-origin: 535px 165px;
+  will-change: opacity, transform;
+}
+
+#ghost-intro.stage-wolf #ghost-wolf {
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 600ms cubic-bezier(0.22, 1, 0.36, 1),
+              transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Stage 2: White Contour Glow Sweep (1,200ms) */
+#ghost-wolf-glow {
+  opacity: 0;
+  stroke: #ffffff;
+  stroke-width: 3.2;
+  fill: none;
+  filter: drop-shadow(0 0 6px #ffffff) drop-shadow(0 0 14px rgba(255, 255, 255, 0.85));
+  will-change: stroke-dashoffset, opacity;
+}
+
+#ghost-intro.stage-glow #ghost-wolf-glow {
+  opacity: 1;
+  transition: opacity 150ms ease;
+}
+
+#ghost-intro.stage-glow-done #ghost-wolf-glow {
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+
+/* Stage 3 & 4: Simultaneous GH (left) + ST (right) slide-out (800ms) */
+#ghost-gh {
+  opacity: 0;
+  transform: translateX(155px);
+  will-change: transform, opacity;
+}
+
+#ghost-st {
+  opacity: 0;
+  transform: translateX(-155px);
+  will-change: transform, opacity;
+}
+
+#ghost-intro.stage-letters #ghost-gh,
+#ghost-intro.stage-letters #ghost-st {
+  opacity: 1;
+  transform: translateX(0);
+  transition: transform 800ms cubic-bezier(0.22, 1, 0.36, 1),
+              opacity 220ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #ghost-intro {
+    display: none !important;
+  }
+}

@@ -76,12 +76,24 @@
     });
   }
 
+  function redirectAfterBoot(targetUrl) {
+    if (document.getElementById("ghost-intro")) {
+      window.addEventListener(
+        "ghost-intro:done",
+        () => window.location.replace(targetUrl),
+        { once: true }
+      );
+    } else {
+      window.location.replace(targetUrl);
+    }
+  }
+
   if (!window.isSupabaseConfigured()) {
     configWarning.classList.remove("hidden");
   } else if (getSavedAdmin()) {
-    window.location.replace("admin.html");
+    redirectAfterBoot("admin.html");
   } else if (getSavedStudent()) {
-    window.location.replace("dashboard.html");
+    redirectAfterBoot("dashboard.html");
   }
 
   form.addEventListener("submit", async (e) => {
