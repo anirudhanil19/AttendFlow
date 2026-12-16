@@ -19,33 +19,20 @@
     window.dispatchEvent(new CustomEvent("ghost-intro:done"));
   }
 
-  const prefersReduced =
-    window.matchMedia &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  if (prefersReduced) {
-    setTimeout(() => {
-      intro.classList.add("is-exiting");
-      revealMainContent();
-    }, 600);
-    setTimeout(() => intro.remove(), 1050);
-    return;
-  }
-
   let timersStarted = false;
   function startExitTimers() {
     if (timersStarted) return;
     timersStarted = true;
 
-    // 3.84s GIF + 300ms buffer = 4150ms so it never cuts off early
+    // The login SVG runs for 3.84 seconds before fading.
     setTimeout(() => {
       intro.classList.add("is-exiting");
       revealMainContent();
-    }, 4150);
+    }, 3840);
 
     setTimeout(() => {
       intro.remove();
-    }, 4650);
+    }, 4340);
   }
 
   const img = intro.querySelector(".ghost-gif");
@@ -75,7 +62,7 @@
     { once: true }
   );
 
-  // Force fresh GIF playback from frame 1
+  // Force a fresh SVG playback from frame 1
   const baseSrc = img.getAttribute("src").split("?")[0];
   img.setAttribute("src", `${baseSrc}?t=${Date.now()}`);
 })();
