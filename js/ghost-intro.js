@@ -37,15 +37,15 @@
     if (timersStarted) return;
     timersStarted = true;
 
-    // Wait for full 3.8s GIF playback after image is loaded
+    // 3.84s GIF + 300ms buffer = 4150ms so it never cuts off early
     setTimeout(() => {
       intro.classList.add("is-exiting");
       revealMainContent();
-    }, 3750);
+    }, 4150);
 
     setTimeout(() => {
       intro.remove();
-    }, 4220);
+    }, 4650);
   }
 
   const img = intro.querySelector(".ghost-gif");
@@ -54,7 +54,18 @@
     return;
   }
 
-  img.addEventListener("load", startExitTimers, { once: true });
+  img.addEventListener(
+    "load",
+    () => {
+      if (typeof img.decode === "function") {
+        img.decode().then(startExitTimers, startExitTimers);
+      } else {
+        startExitTimers();
+      }
+    },
+    { once: true }
+  );
+
   img.addEventListener(
     "error",
     () => {
@@ -64,11 +75,7 @@
     { once: true }
   );
 
-  // Force restart from frame 1
+  // Force fresh GIF playback from frame 1
   const baseSrc = img.getAttribute("src").split("?")[0];
   img.setAttribute("src", `${baseSrc}?t=${Date.now()}`);
-
-  if (img.complete && img.naturalWidth > 0) {
-    startExitTimers();
-  }
 })();
