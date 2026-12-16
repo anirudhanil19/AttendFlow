@@ -2,13 +2,27 @@
   const intro = document.getElementById("ghost-intro");
   if (!intro) return;
 
+  const isLoginPage = document.body.classList.contains("student-login");
+  if (!isLoginPage && sessionStorage.getItem("ghost_boot_played") === "1") {
+    intro.remove();
+    window.dispatchEvent(new CustomEvent("ghost-intro:done"));
+    return;
+  }
+  sessionStorage.setItem("ghost_boot_played", "1");
+
   const prefersReduced =
     window.matchMedia &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   if (prefersReduced) {
-    intro.remove();
-    window.dispatchEvent(new CustomEvent("ghost-intro:done"));
+    intro.classList.add("stage-wolf", "stage-letters");
+    setTimeout(() => {
+      intro.classList.add("is-exiting");
+    }, 800);
+    setTimeout(() => {
+      intro.remove();
+      window.dispatchEvent(new CustomEvent("ghost-intro:done"));
+    }, 1300);
     return;
   }
 

@@ -98,7 +98,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #ghost-intro {
-    display: none !important;
+  #ghost-intro.stage-wolf #ghost-wolf,
+  #ghost-intro.stage-letters #ghost-gh,
+  #ghost-intro.stage-letters #ghost-st {
+    transform: none !important;
+    transition: opacity 250ms ease !important;
   }
 }
