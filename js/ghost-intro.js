@@ -10,7 +10,10 @@
   }
   sessionStorage.setItem("ghost_boot_played", "1");
 
+  let finished = false;
   function revealMainContent() {
+    if (finished) return;
+    finished = true;
     document.body.classList.remove("ghost-booting");
     document.body.classList.add("ghost-revealed");
     window.dispatchEvent(new CustomEvent("ghost-intro:done"));
@@ -29,20 +32,43 @@
     return;
   }
 
-  // Restart GIF from frame 1 on each page load
-  const img = intro.querySelector(".ghost-gif");
-  if (img) {
-    const baseSrc = img.getAttribute("src").split("?")[0];
-    img.setAttribute("src", `${baseSrc}?t=${Date.now()}`);
+  let timersStarted = false;
+  function startExitTimers() {
+    if (timersStarted) return;
+    timersStarted = true;
+
+    // Wait for full 3.8s GIF playback after image is loaded
+    setTimeout(() => {
+      intro.classList.add("is-exiting");
+      revealMainContent();
+    }, 3750);
+
+    setTimeout(() => {
+      intro.remove();
+    }, 4220);
   }
 
-  // 3.8s GIF duration -> fade out cleanly at 3.55s and reveal page
-  setTimeout(() => {
-    intro.classList.add("is-exiting");
-    revealMainContent();
-  }, 3550);
+  const img = intro.querySelector(".ghost-gif");
+  if (!img) {
+    startExitTimers();
+    return;
+  }
 
-  setTimeout(() => {
-    intro.remove();
-  }, 4020);
+  img.addEventListener("load", startExitTimers, { once: true });
+  img.addEventListener(
+    "error",
+    () => {
+      intro.remove();
+      revealMainContent();
+    },
+    { once: true }
+  );
+
+  // Force restart from frame 1
+  const baseSrc = img.getAttribute("src").split("?")[0];
+  img.setAttribute("src", `${baseSrc}?t=${Date.now()}`);
+
+  if (img.complete && img.naturalWidth > 0) {
+    startExitTimers();
+  }
 })();
