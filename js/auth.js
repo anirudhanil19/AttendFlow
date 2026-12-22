@@ -1,33 +1,98 @@
 (function () {
   const SESSION_KEY = "attendflow_student";
   const ADMIN_SESSION_KEY = "attendflow_admin";
+  const KEEP_SIGNED_IN_KEY = "attendflow_keep_signed_in";
 
   const rollNoInput = document.getElementById("roll-no");
   const batchNoInput = document.getElementById("batch-no");
+  const pwInputWrap = document.getElementById("pw-input-wrap");
   const togglePwBtn = document.getElementById("toggle-pw");
-  const demoFillBtn = document.getElementById("demo-fill-btn");
-  const demoAdminBtn = document.getElementById("demo-admin-btn");
+  const keepSignedInInput = document.getElementById("keep-signed-in");
+  const authCard = document.getElementById("auth-card");
   const submitBtn = document.getElementById("submit-btn");
+  const submitLabel = submitBtn ? submitBtn.querySelector(".btn-label") : null;
   const form = document.getElementById("auth-form");
   const errorBox = document.getElementById("auth-error");
   const successBox = document.getElementById("auth-success");
   const configWarning = document.getElementById("config-warning");
 
+  function setLoading(loading) {
+    if (!submitBtn) return;
+    submitBtn.disabled = loading;
+    submitBtn.classList.toggle("is-loading", loading);
+    if (submitLabel) submitLabel.textContent = loading ? "Signing in..." : "Sign In";
+  }
+
+  function triggerErrorShake() {
+    if (!authCard) return;
+    authCard.classList.remove("is-shaking");
+    void authCard.offsetWidth;
+    authCard.classList.add("is-shaking");
+    window.setTimeout(() => authCard.classList.remove("is-shaking"), 460);
+  }
+
   function showError(msg) {
     errorBox.textContent = msg;
     errorBox.classList.remove("hidden");
     successBox.classList.add("hidden");
+    triggerErrorShake();
   }
 
-  function showSuccess(msg) {
-    successBox.textContent = msg;
-    successBox.classList.remove("hidden");
-    errorBox.classList.add("hidden");
+  // Skeleton Reveal after boot intro (or immediately if no intro)
+  function startSkeletonReveal() {
+    if (!authCard) return;
+    window.setTimeout(() => {
+      authCard.classList.remove("is-skeleton-loading");
+      authCard.classList.add("is-revealed");
+    }, 360);
+  }
+
+  if (document.body.classList.contains("ghost-booting")) {
+    const observer = new MutationObserver(() => {
+      if (!document.body.classList.contains("ghost-booting")) {
+        observer.disconnect();
+        startSkeletonReveal();
+      }
+    });
+    observer.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  } else {
+    startSkeletonReveal();
+  }
+
+  // Magnetic Button interaction (fine pointer + reduced-motion safe)
+  const prefersReduced =
+    window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const hasFinePointer =
+    window.matchMedia && window.matchMedia("(pointer: fine)").matches;
+
+  if (submitBtn && hasFinePointer && !prefersReduced) {
+    submitBtn.addEventListener("pointermove", (e) => {
+      if (submitBtn.disabled) return;
+      const rect = submitBtn.getBoundingClientRect();
+      const dx = (e.clientX - (rect.left + rect.width / 2)) * 0.18;
+      const dy = (e.clientY - (rect.top + rect.height / 2)) * 0.25;
+      const clampedX = Math.max(-10, Math.min(10, dx));
+      const clampedY = Math.max(-5, Math.min(5, dy));
+      submitBtn.style.setProperty("--mag-x", `${clampedX.toFixed(1)}px`);
+      submitBtn.style.setProperty("--mag-y", `${clampedY.toFixed(1)}px`);
+    });
+    submitBtn.addEventListener("pointerleave", () => {
+      submitBtn.style.setProperty("--mag-x", "0px");
+      submitBtn.style.setProperty("--mag-y", "0px");
+    });
   }
 
   function clearMessages() {
     errorBox.classList.add("hidden");
     successBox.classList.add("hidden");
+  }
+
+  function isKeepSignedInEnabled() {
+    try {
+      return localStorage.getItem(KEEP_SIGNED_IN_KEY) === "1";
+    } catch {
+      return false;
+    }
   }
 
   function getSavedStudent() {
@@ -52,36 +117,55 @@
     }
   }
 
+  function persistSession(key, payload, keepSignedIn) {
+    const serialized = JSON.stringify(payload);
+    localStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(ADMIN_SESSION_KEY);
+    sessionStorage.removeItem(SESSION_KEY);
+    sessionStorage.removeItem(ADMIN_SESSION_KEY);
+
+    if (keepSignedIn) {
+      localStorage.setItem(KEEP_SIGNED_IN_KEY, "1");
+      localStorage.setItem(key, serialized);
+    } else {
+      localStorage.removeItem(KEEP_SIGNED_IN_KEY);
+      sessionStorage.setItem(key, serialized);
+    }
+  }
+
   togglePwBtn.addEventListener("click", () => {
     const isHidden = batchNoInput.type === "password";
     batchNoInput.type = isHidden ? "text" : "password";
     togglePwBtn.textContent = isHidden ? "Hide" : "Show";
+    togglePwBtn.setAttribute("aria-label", isHidden ? "Hide password" : "Show password");
+
+    if (pwInputWrap) {
+      pwInputWrap.classList.remove("is-bursting");
+      void pwInputWrap.offsetWidth;
+      pwInputWrap.classList.add("is-bursting");
+      window.setTimeout(() => pwInputWrap.classList.remove("is-bursting"), 480);
+    }
+    batchNoInput.classList.remove("is-text-reveal");
+    void batchNoInput.offsetWidth;
+    batchNoInput.classList.add("is-text-reveal");
+    window.setTimeout(() => batchNoInput.classList.remove("is-text-reveal"), 340);
   });
 
-  if (demoFillBtn) {
-    demoFillBtn.addEventListener("click", () => {
-      clearMessages();
-      rollNoInput.value = "1124208012";
-      batchNoInput.value = "CS212";
-      submitBtn.focus();
-    });
-  }
-
-  if (demoAdminBtn) {
-    demoAdminBtn.addEventListener("click", () => {
-      clearMessages();
-      rollNoInput.value = "admin";
-      batchNoInput.value = "admin123";
-      submitBtn.focus();
-    });
+  if (keepSignedInInput) {
+    keepSignedInInput.checked = false;
   }
 
   if (!window.isSupabaseConfigured()) {
     configWarning.classList.remove("hidden");
-  } else if (getSavedAdmin()) {
+  } else if (isKeepSignedInEnabled() && getSavedAdmin()) {
     window.location.replace("admin.html");
-  } else if (getSavedStudent()) {
+  } else if (isKeepSignedInEnabled() && getSavedStudent()) {
     window.location.replace("dashboard.html");
+  } else if (!isKeepSignedInEnabled()) {
+    localStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(ADMIN_SESSION_KEY);
+    sessionStorage.removeItem(SESSION_KEY);
+    sessionStorage.removeItem(ADMIN_SESSION_KEY);
   }
 
   form.addEventListener("submit", async (e) => {
@@ -97,16 +181,34 @@
 
     const username = rollNoInput.value.trim();
     const password = batchNoInput.value.trim();
+    const keepSignedIn = Boolean(keepSignedInInput && keepSignedInInput.checked);
 
     if (!username || !password) {
       showError("Please enter both your Roll Number / Username and Batch No. / Password.");
       return;
     }
 
-    submitBtn.disabled = true;
-    submitBtn.textContent = "Signing in...";
+    setLoading(true);
 
     try {
+      // Offline fallback if device has no network or Supabase client failed to load
+      if (navigator.onLine === false || !window.supabaseClient) {
+        const cacheRaw = localStorage.getItem("attendflow_offline_auth");
+        const cache = cacheRaw ? JSON.parse(cacheRaw) : {};
+        const key = username.toLowerCase();
+        if (cache[key] && cache[key].password === password) {
+          persistSession(
+            SESSION_KEY,
+            { rollNo: cache[key].rollNo, name: cache[key].name },
+            keepSignedIn
+          );
+          window.location.replace("dashboard.html");
+          return;
+        }
+        showError("You are offline. Sign in once while online to enable offline access.");
+        return;
+      }
+
       // 1. Check Admin Login first
       const { data: adminName, error: adminErr } =
         await window.supabaseClient.rpc("verify_admin_login", {
@@ -115,10 +217,10 @@
         });
 
       if (!adminErr && adminName) {
-        localStorage.removeItem(SESSION_KEY);
-        localStorage.setItem(
+        persistSession(
           ADMIN_SESSION_KEY,
-          JSON.stringify({ username: username.toLowerCase(), name: adminName })
+          { username: username.toLowerCase(), name: adminName },
+          keepSignedIn
         );
         sessionStorage.setItem("ghost_admin_intro", "1");
         window.location.replace("admin.html");
@@ -142,19 +244,28 @@
         return;
       }
 
-      localStorage.removeItem(ADMIN_SESSION_KEY);
       sessionStorage.removeItem("ghost_admin_intro");
-      localStorage.setItem(
+      persistSession(
         SESSION_KEY,
-        JSON.stringify({ rollNo: username, name: studentName })
+        { rollNo: username, name: studentName },
+        keepSignedIn
       );
+
+      // Cache for offline re-login
+      try {
+        const cacheRaw = localStorage.getItem("attendflow_offline_auth");
+        const cache = cacheRaw ? JSON.parse(cacheRaw) : {};
+        cache[username.toLowerCase()] = { rollNo: username, name: studentName, password };
+        localStorage.setItem("attendflow_offline_auth", JSON.stringify(cache));
+      } catch {
+        // ignore
+      }
 
       window.location.replace("dashboard.html");
     } catch {
       showError("An unexpected error occurred. Please try again.");
     } finally {
-      submitBtn.disabled = false;
-      submitBtn.textContent = "Sign In";
+      setLoading(false);
     }
   });
 })();

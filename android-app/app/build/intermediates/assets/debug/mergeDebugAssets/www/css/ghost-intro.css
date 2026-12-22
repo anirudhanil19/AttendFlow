@@ -1,0 +1,41 @@
+/* GHOST Boot-Up GIF Overlay — Pure AMOLED Black */
+body.student-login.ghost-booting > main.auth-page {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+body.student-login.ghost-revealed > main.auth-page {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#ghost-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: #000000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow: hidden;
+  pointer-events: all;
+  will-change: opacity, transform;
+}
+
+#ghost-intro.is-exiting {
+  opacity: 0;
+  transform: scale(0.985);
+  transition: opacity 450ms cubic-bezier(0.22, 1, 0.36, 1),
+              transform 450ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.ghost-gif {
+  width: min(92vw, 760px);
+  height: auto;
+  display: block;
+  user-select: none;
+}

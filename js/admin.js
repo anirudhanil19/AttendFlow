@@ -1,5 +1,6 @@
 (function () {
   const ADMIN_SESSION_KEY = "attendflow_admin";
+  const KEEP_SIGNED_IN_KEY = "attendflow_keep_signed_in";
   const Calc = window.AttendanceCalc;
   const Store = window.TrackerStore;
   const PdfParser = window.PdfCalendarParser;
@@ -9,8 +10,8 @@
   let studentsData = [];
   let currentFilter = "all";
   let searchQuery = "";
-  let adminCalYear = 2026;
-  let adminCalMonth = 11; // Dec 2026 semester start
+  let adminCalYear = 2027;
+  let adminCalMonth = 0; // Jan 2027 semester start
   const openRolls = new Set();
 
   function esc(str) {
@@ -38,9 +39,27 @@
     document.getElementById("admin-error").classList.add("hidden");
   }
 
+  function isPageReload() {
+    try {
+      const entries = performance.getEntriesByType && performance.getEntriesByType("navigation");
+      if (entries && entries.length > 0) return entries[0].type === "reload";
+      return Boolean(performance.navigation && performance.navigation.type === 1);
+    } catch {
+      return false;
+    }
+  }
+
   function getSavedAdmin() {
     try {
-      const raw = localStorage.getItem(ADMIN_SESSION_KEY);
+      const keepSignedIn = localStorage.getItem(KEEP_SIGNED_IN_KEY) === "1";
+      if (!keepSignedIn && isPageReload()) {
+        sessionStorage.removeItem(ADMIN_SESSION_KEY);
+        localStorage.removeItem(ADMIN_SESSION_KEY);
+        return null;
+      }
+      const raw = keepSignedIn
+        ? localStorage.getItem(ADMIN_SESSION_KEY)
+        : sessionStorage.getItem(ADMIN_SESSION_KEY) || localStorage.getItem(ADMIN_SESSION_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       return parsed && parsed.username ? parsed : null;
@@ -54,9 +73,10 @@
     return {
       semester: def.semester,
       weekends: def.weekends,
-      calendarMeta: null,
-      extractedHolidays: {},
-      calendarOverrides: {},
+      calendarMeta: def.calendarMeta,
+      extractedHolidays: def.extractedHolidays,
+      calendarOverrides: def.calendarOverrides,
+      calendarActivities: def.calendarActivities,
     };
   }
 
@@ -315,11 +335,12 @@
       num.className = "admin-cal-num";
       num.textContent = String(d);
 
+      const activity = (gs.calendarActivities || {})[dateStr];
       const tag = document.createElement("span");
       tag.className = "admin-cal-tag";
-      tag.title = dayType.reason;
+      tag.title = activity ? `${dayType.reason} — ${activity.label}` : dayType.reason;
       tag.textContent = dayType.isWorking
-        ? (dayType.source === "override" ? dayType.reason : "Working")
+        ? (activity ? activity.label : (dayType.source === "override" ? dayType.reason : "Working"))
         : dayType.reason;
 
       cell.append(num, tag);
@@ -430,6 +451,8 @@
 
     document.getElementById("admin-signout-btn").addEventListener("click", () => {
       localStorage.removeItem(ADMIN_SESSION_KEY);
+      sessionStorage.removeItem(ADMIN_SESSION_KEY);
+      localStorage.removeItem(KEEP_SIGNED_IN_KEY);
       window.location.replace("index.html");
     });
 

@@ -1,0 +1,5 @@
+int color attendflow_bg 0x0
+int color ic_launcher_background 0x0
+int drawable ic_launcher_foreground 0x0
+int mipmap ic_launcher 0x0
+int style AttendFlowTheme 0x0

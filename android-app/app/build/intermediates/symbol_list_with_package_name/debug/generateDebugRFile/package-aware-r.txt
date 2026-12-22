@@ -1,0 +1,6 @@
+com.attendflow.app
+color attendflow_bg
+color ic_launcher_background
+drawable ic_launcher_foreground
+mipmap ic_launcher
+style AttendFlowTheme

@@ -1,0 +1,8 @@
+com.attendflow.app-pngs-0 D:\Assignment\Attendance\android-app\app\build\generated\res\pngs\debug
+com.attendflow.app-updated_navigation_xml-1 D:\Assignment\Attendance\android-app\app\build\generated\updated_navigation_xml\debug
+com.attendflow.app-packageDebugResources-2 D:\Assignment\Attendance\android-app\app\build\intermediates\incremental\debug\packageDebugResources\merged.dir
+com.attendflow.app-packageDebugResources-3 D:\Assignment\Attendance\android-app\app\build\intermediates\incremental\debug\packageDebugResources\stripped.dir
+com.attendflow.app-debug-4 D:\Assignment\Attendance\android-app\app\build\intermediates\merged_res\debug\mergeDebugResources
+com.attendflow.app-debug-5 D:\Assignment\Attendance\android-app\app\src\debug\res
+com.attendflow.app-main-6 D:\Assignment\Attendance\android-app\app\src\main\res
+gradleHome-0 C:\Users\User\.gradle

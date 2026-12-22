@@ -1,0 +1,5 @@
+com.attendflow.app:mipmap/ic_launcher = 0x7f030000
+com.attendflow.app:style/AttendFlowTheme = 0x7f040000
+com.attendflow.app:drawable/ic_launcher_foreground = 0x7f020000
+com.attendflow.app:color/ic_launcher_background = 0x7f010001
+com.attendflow.app:color/attendflow_bg = 0x7f010000

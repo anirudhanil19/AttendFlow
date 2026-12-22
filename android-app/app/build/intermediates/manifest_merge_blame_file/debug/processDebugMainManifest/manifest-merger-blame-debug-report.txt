@@ -1,0 +1,65 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="com.attendflow.app"
+4    android:versionCode="1"
+5    android:versionName="1.0.0" >
+6
+7    <uses-sdk
+7-->INJECTED
+8        android:minSdkVersion="24"
+8-->INJECTED
+9        android:targetSdkVersion="36" />
+9-->INJECTED
+10
+11    <uses-permission android:name="android.permission.INTERNET" />
+11-->D:\Assignment\Attendance\android-app\app\src\main\AndroidManifest.xml:4:5-67
+11-->D:\Assignment\Attendance\android-app\app\src\main\AndroidManifest.xml:4:22-64
+12    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+12-->D:\Assignment\Attendance\android-app\app\src\main\AndroidManifest.xml:5:5-79
+12-->D:\Assignment\Attendance\android-app\app\src\main\AndroidManifest.xml:5:22-76
+13
+14    <application
+14-->D:\Assignment\Attendance\android-app\app\src\main\AndroidManifest.xml:7:5-27:19
+15        android:allowBackup="true"
+15-->D:\Assignment\Attendance\android-app\app\src\main\AndroidManifest.xml:8:9-35
+16        android:debuggable="true"
+17        android:extractNativeLibs="false"
+17-->INJECTED
+18        android:hardwareAccelerated="true"
+18-->D:\Assignment\Attendance\android-app\app\src\main\AndroidManifest.xml:9:9-43
+19        android:icon="@mipmap/ic_launcher"
+19-->D:\Assignment\Attendance\android-app\app\src\main\AndroidManifest.xml:10:9-43
+20        android:label="AttendFlow"
+20-->D:\Assignment\Attendance\android-app\app\src\main\AndroidManifest.xml:11:9-35
+21        android:roundIcon="@mipmap/ic_launcher"
+21-->D:\Assignment\Attendance\android-app\app\src\main\AndroidManifest.xml:12:9-48
+22        android:supportsRtl="true"
+22-->D:\Assignment\Attendance\android-app\app\src\main\AndroidManifest.xml:13:9-35
+23        android:theme="@style/AttendFlowTheme"
+23-->D:\Assignment\Attendance\android-app\app\src\main\AndroidManifest.xml:14:9-47
+24        android:usesCleartextTraffic="false" >
+24-->D:\Assignment\Attendance\android-app\app\src\main\AndroidManifest.xml:15:9-45
+25        <activity
+25-->D:\Assignment\Attendance\android-app\app\src\main\AndroidManifest.xml:17:9-26:20
+26            android:name="com.attendflow.app.MainActivity"
+26-->D:\Assignment\Attendance\android-app\app\src\main\AndroidManifest.xml:18:13-41
+27            android:configChanges="orientation|screenSize|keyboardHidden"
+27-->D:\Assignment\Attendance\android-app\app\src\main\AndroidManifest.xml:19:13-74
+28            android:exported="true"
+28-->D:\Assignment\Attendance\android-app\app\src\main\AndroidManifest.xml:20:13-36
+29            android:launchMode="singleTop" >
+29-->D:\Assignment\Attendance\android-app\app\src\main\AndroidManifest.xml:21:13-43
+30            <intent-filter>
+30-->D:\Assignment\Attendance\android-app\app\src\main\AndroidManifest.xml:22:13-25:29
+31                <action android:name="android.intent.action.MAIN" />
+31-->D:\Assignment\Attendance\android-app\app\src\main\AndroidManifest.xml:23:17-69
+31-->D:\Assignment\Attendance\android-app\app\src\main\AndroidManifest.xml:23:25-66
+32
+33                <category android:name="android.intent.category.LAUNCHER" />
+33-->D:\Assignment\Attendance\android-app\app\src\main\AndroidManifest.xml:24:17-77
+33-->D:\Assignment\Attendance\android-app\app\src\main\AndroidManifest.xml:24:27-74
+34            </intent-filter>
+35        </activity>
+36    </application>
+37
+38</manifest>

@@ -1,0 +1,45 @@
+{
+    "logs": [
+        {
+            "outputFile": "com.attendflow.app-debug-3:/values_values.arsc.flat",
+            "map": [
+                {
+                    "source": "D:\\Assignment\\Attendance\\android-app\\app\\src\\main\\res\\values\\colors.xml",
+                    "from": {
+                        "startLines": "3,2",
+                        "startColumns": "4,4",
+                        "startOffsets": "112,55",
+                        "endColumns": "47,56",
+                        "endOffsets": "155,107"
+                    },
+                    "to": {
+                        "startLines": "2,3",
+                        "startColumns": "4,4",
+                        "startOffsets": "55,103",
+                        "endColumns": "47,56",
+                        "endOffsets": "98,155"
+                    }
+                },
+                {
+                    "source": "D:\\Assignment\\Attendance\\android-app\\app\\src\\main\\res\\values\\styles.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endLines": "6",
+                        "endColumns": "12",
+                        "endOffsets": "369"
+                    },
+                    "to": {
+                        "startLines": "4",
+                        "startColumns": "4",
+                        "startOffsets": "160",
+                        "endLines": "8",
+                        "endColumns": "12",
+                        "endOffsets": "474"
+                    }
+                }
+            ]
+        }
+    ]
+}
