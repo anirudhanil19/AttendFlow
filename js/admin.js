@@ -106,23 +106,27 @@
     const below = studentsData.filter((s) => s.color === "red").length;
     const noData = studentsData.filter((s) => s.color === "neutral").length;
 
-    document.getElementById("summary-grid").innerHTML = `
-      <div class="summary-card">
-        <div class="summary-label">Total Students</div>
-        <div class="summary-val">${total}</div>
-      </div>
-      <div class="summary-card green">
-        <div class="summary-label">At or Above 75%</div>
-        <div class="summary-val text-neon">${above}</div>
-      </div>
-      <div class="summary-card red">
-        <div class="summary-label">Below 75%</div>
-        <div class="summary-val text-red">${below}</div>
-      </div>
-      <div class="summary-card">
-        <div class="summary-label">No Data Yet</div>
-        <div class="summary-val text-muted">${noData}</div>
-      </div>`;
+    const term = globalSettings.semester;
+    const format = date => Calc.parseDateStr(date).toLocaleDateString("en-GB", {
+      day: "numeric", month: "short", year: "numeric"
+    });
+    document.getElementById("term-label").textContent = format(term.startDate) + " – " + format(term.endDate);
+    const metrics = [
+      ["all", "All students", total],
+      ["green", "At least 75%", above],
+      ["red", "Below 75%", below],
+      ["neutral", "No records", noData],
+    ];
+    const share = count => total ? count * 100 / total : 0;
+    document.getElementById("summary-grid").innerHTML = metrics.map(([key, label, count]) => `
+      <button type="button" class="metric is-${key}" data-filter="${key}" aria-pressed="${currentFilter === key}">
+        <span><i></i>${label}</span>
+        <strong>${count}</strong>
+        ${key === "all" ? "" : `<small>${Math.round(share(count))}%</small>`}
+        <span class="meter" aria-hidden="true">${key === "all"
+          ? metrics.slice(1).map(([color, , n]) => `<b class="is-${color}" style="width:${share(n)}%"></b>`).join("")
+          : `<b style="width:${share(count)}%"></b>`}</span>
+      </button>`).join("");
   }
 
   function renderPills() {
@@ -143,7 +147,18 @@
       return true;
     });
 
+    const order = document.getElementById("sort-order").value;
+    if (order === "name") filtered.sort((a, b) => a.name.localeCompare(b.name));
+    if (order === "low" || order === "high") {
+      filtered.sort((a, b) => {
+        const left = a.calc.pctWithOd, right = b.calc.pctWithOd;
+        if (left == null || right == null) return Number(left == null) - Number(right == null);
+        return order === "low" ? left - right : right - left;
+      });
+    }
+    document.getElementById("result-count").textContent = filtered.length + " of " + studentsData.length;
     if (filtered.length === 0) {
+      emptyEl.textContent = studentsData.length ? "No matches. Try another name or attendance filter." : "No students in the roster yet.";
       emptyEl.classList.remove("hidden");
       return;
     }
@@ -168,15 +183,18 @@
               : `75% Goal: Must attend at least ${gWith.minFullDays} full days (${gWith.requiredPeriods} periods) out of ${c.remainingWorkingDays} remaining days.`;
 
       pill.innerHTML = `
-        <button type="button" class="pill-header" aria-expanded="${isOpen}">
-          <div class="pill-left">
-            <span class="pill-roll">${esc(s.rollNo)}</span>
-            <span class="pill-name">${esc(s.name)}</span>
-          </div>
-          <div class="pill-right">
-            <span class="pill-pct ${s.color}">${esc(pctDisplay)}</span>
-            <span class="pill-chevron">&#9662;</span>
-          </div>
+        <button type="button" class="roster-columns pill-header" aria-expanded="${isOpen}">
+          <span class="identity">
+            <span class="avatar" aria-hidden="true">${esc(s.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase())}</span>
+            <span>${esc(s.name)}<small>${esc(s.rollNo)}</small></span>
+          </span>
+          <span class="roll">${esc(s.rollNo)}</span>
+          <span class="period-count">${c.attendedWithOd} / ${c.conductedPeriods}</span>
+          <span class="attendance">${esc(pctDisplay)}
+            <span class="meter"><b style="width:${c.pctWithOd || 0}%"></b></span>
+          </span>
+          <span class="status">${s.color === "green" ? "On track" : s.color === "red" ? "Below 75%" : "No records"}</span>
+          <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
         <div class="pill-body">
           <div class="detail-grid">
@@ -242,9 +260,10 @@
 
     document.getElementById("admin-cal-status").textContent = gs.calendarMeta
       ? `Loaded: ${gs.calendarMeta.fileName} (${Object.keys(gs.extractedHolidays || {}).length} holidays).`
-      : "Upload the official academic calendar PDF to apply semester dates and holidays for all students.";
+      : "Import dates and holidays from a PDF, CSV or text file.";
 
     const listEl = document.getElementById("admin-overrides-list");
+    renderAdminCalendar();
     const overrides = Object.entries(gs.calendarOverrides || {});
     const extracted = Object.entries(gs.extractedHolidays || {});
 
@@ -285,7 +304,6 @@
       });
     });
 
-    renderAdminCalendar();
   }
 
   function renderAdminCalendar() {
@@ -343,6 +361,7 @@
         ? (activity ? activity.label : (dayType.source === "override" ? dayType.reason : "Working"))
         : dayType.reason;
 
+      cell.setAttribute("aria-label", dateStr + ", " + tag.textContent);
       cell.append(num, tag);
       cell.addEventListener("click", async () => {
         if (dayType.isWorking) {
@@ -389,12 +408,15 @@
 
   async function loadAllStudents() {
     clearError();
-
+    const refresh = document.getElementById("refresh-btn");
+    refresh.disabled = true;
+    document.getElementById("admin-panel-settings").inert = true;
     try {
       const loadedGlobal = await Store.loadGlobalSettings();
       globalSettings = loadedGlobal
         ? { ...defaultGlobalSettings(), ...loadedGlobal }
         : defaultGlobalSettings();
+      renderSettings();
 
       const { data, error } = await window.supabaseClient.rpc(
         "get_all_students_attendance",
@@ -410,9 +432,9 @@
         const mergedState = mergeStudentState(row.state);
         const calc = Calc.calculateAll(mergedState);
         return {
-          rollNo: row.roll_no,
-          batchNo: row.batch_no,
-          name: row.name,
+          rollNo: String(row.roll_no ?? ""),
+          batchNo: String(row.batch_no ?? ""),
+          name: row.name || "Unnamed student",
           rawState: row.state,
           state: mergedState,
           calc,
@@ -422,9 +444,14 @@
 
       renderSummary();
       renderPills();
-      renderSettings();
     } catch {
       showError("Failed to load student roster from Supabase.");
+    } finally {
+      refresh.disabled = false;
+      document.getElementById("admin-panel-settings").inert = !globalSettings;
+      if (!document.getElementById("admin-error").classList.contains("hidden")) {
+        document.getElementById("term-label").textContent = "Refresh to retry loading attendance.";
+      }
     }
   }
 
@@ -436,13 +463,14 @@
     }
 
     document.getElementById("admin-subtitle").textContent =
-      `Signed in as ${adminSession.name} (${adminSession.username})`;
+      adminSession.name || adminSession.username;
 
     document.querySelectorAll("[data-admin-tab]").forEach((tab) => {
       tab.addEventListener("click", () => {
         const target = tab.dataset.adminTab;
         document.querySelectorAll("[data-admin-tab]").forEach((t) => {
           t.classList.toggle("active", t.dataset.adminTab === target);
+          t.setAttribute("aria-pressed", String(t.dataset.adminTab === target));
         });
         document.getElementById("admin-panel-roster").classList.toggle("hidden", target !== "roster");
         document.getElementById("admin-panel-settings").classList.toggle("hidden", target !== "settings");
@@ -474,14 +502,15 @@
       renderPills();
     });
 
-    document.querySelectorAll(".filter-chip").forEach((chip) => {
-      chip.addEventListener("click", () => {
-        currentFilter = chip.dataset.filter;
-        document.querySelectorAll(".filter-chip").forEach((c) => {
-          c.classList.toggle("active", c.dataset.filter === currentFilter);
-        });
-        renderPills();
+    document.getElementById("sort-order").addEventListener("change", renderPills);
+    document.getElementById("summary-grid").addEventListener("click", event => {
+      const metric = event.target.closest("[data-filter]");
+      if (!metric) return;
+      currentFilter = metric.dataset.filter;
+      document.querySelectorAll("[data-filter]").forEach(button => {
+        button.setAttribute("aria-pressed", String(button === metric));
       });
+      renderPills();
     });
 
     // Admin Settings Form
