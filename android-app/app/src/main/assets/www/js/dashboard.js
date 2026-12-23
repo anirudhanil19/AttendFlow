@@ -1,5 +1,6 @@
 (function () {
   const SESSION_KEY = "attendflow_student";
+  const KEEP_SIGNED_IN_KEY = "attendflow_keep_signed_in";
   const Calc = window.AttendanceCalc;
   const Store = window.TrackerStore;
   const PdfParser = window.PdfCalendarParser;
@@ -8,8 +9,8 @@
   let state = null;
   let calc = null;
   let activeTab = "overview";
-  let calYear = new Date().getFullYear();
-  let calMonth = new Date().getMonth();
+  let calYear = 2027;
+  let calMonth = 0; // Starts at Jan 2027 (instruction begins Jan 4)
   let bulkMode = false;
   let selectedDates = new Set();
   let modalDate = null;
@@ -29,9 +30,27 @@
       .replace(/"/g, "&quot;");
   }
 
+  function isPageReload() {
+    try {
+      const entries = performance.getEntriesByType && performance.getEntriesByType("navigation");
+      if (entries && entries.length > 0) return entries[0].type === "reload";
+      return Boolean(performance.navigation && performance.navigation.type === 1);
+    } catch {
+      return false;
+    }
+  }
+
   function getSavedStudent() {
     try {
-      const raw = localStorage.getItem(SESSION_KEY);
+      const keepSignedIn = localStorage.getItem(KEEP_SIGNED_IN_KEY) === "1";
+      if (!keepSignedIn && isPageReload()) {
+        sessionStorage.removeItem(SESSION_KEY);
+        localStorage.removeItem(SESSION_KEY);
+        return null;
+      }
+      const raw = keepSignedIn
+        ? localStorage.getItem(SESSION_KEY)
+        : sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       return parsed && parsed.rollNo && parsed.name ? parsed : null;
@@ -59,18 +78,18 @@
 
   function showConfirm(title, message) {
     return new Promise((resolve) => {
-      const backdrop = document.getElementById("confirm-backdrop");
+      const dialog = document.getElementById("confirm-modal");
       document.getElementById("confirm-title").textContent = title;
       document.getElementById("confirm-message").textContent = message;
-      backdrop.classList.remove("hidden");
 
       const okBtn = document.getElementById("confirm-ok");
       const cancelBtn = document.getElementById("confirm-cancel");
 
       function cleanup(val) {
-        backdrop.classList.add("hidden");
+        if (dialog.open) dialog.close();
         okBtn.removeEventListener("click", onOk);
         cancelBtn.removeEventListener("click", onCancel);
+        dialog.removeEventListener("cancel", onCancel);
         resolve(val);
       }
       function onOk() { cleanup(true); }
@@ -78,8 +97,14 @@
 
       okBtn.addEventListener("click", onOk);
       cancelBtn.addEventListener("click", onCancel);
+      dialog.addEventListener("cancel", onCancel);
+      dialog.showModal();
     });
   }
+
+  const mobileLayout = window.matchMedia("(max-width: 768px)");
+  const reduceAnimations = () => document.documentElement.classList.contains("low-motion") ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function updateClock() {
     const now = new Date();
@@ -91,6 +116,22 @@
       [],
       { hour: "2-digit", minute: "2-digit" }
     );
+    if (!mobileLayout.matches) return;
+    if (calc && calc.todayStr !== Calc.toDateStr(now)) {
+      calc = Calc.calculateAll(state);
+      renderAll();
+    }
+    const dateLabel = `${now.toLocaleDateString("en-GB", { weekday: "long" })}, ${now.getDate()} ${now.toLocaleDateString("en-GB", { month: "short" })} ${now.getFullYear()}`;
+    document.getElementById("mobile-date").textContent = dateLabel;
+    document.getElementById("mobile-clock").textContent = now.toLocaleTimeString(
+      "en-US",
+      { hour: "2-digit", minute: "2-digit", hour12: true }
+    );
+    const hour = now.getHours();
+    const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+    if (currentStudent) {
+      document.getElementById("mobile-welcome-heading").textContent = `${greeting},\n${currentStudent.name}!`;
+    }
   }
 
   function persistAndRender() {
@@ -100,14 +141,19 @@
     const syncEl = document.getElementById("sync-status");
     syncEl.textContent = "Saving...";
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(async () => {
-      try {
-        const ok = await Store.saveState(currentStudent.rollNo, state);
-        syncEl.textContent = ok ? "Synced to Cloud" : "Saved Locally";
-      } catch {
-        syncEl.textContent = "Saved Locally";
-      }
-    }, 350);
+    saveTimer = setTimeout(savePendingState, 350);
+  }
+
+  async function savePendingState() {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    const syncEl = document.getElementById("sync-status");
+    try {
+      const ok = await Store.saveState(currentStudent.rollNo, state);
+      syncEl.textContent = ok ? "Synced to Cloud" : "Saved Locally";
+    } catch {
+      syncEl.textContent = "Saved Locally";
+    }
   }
 
   // Status badge label
@@ -118,6 +164,92 @@
     return "Incomplete Data";
   }
 
+  function renderHomePanels(todayInfo) {
+    const { startDate, endDate } = state.semester;
+    const beforeTerm = todayInfo.dateStr < startDate;
+    const outsideTerm = beforeTerm || todayInfo.dateStr > endDate;
+    const noClasses = !todayInfo.isWorking || outsideTerm;
+    document.querySelector(".home-schedule-card").classList.toggle("hidden", noClasses);
+    document.getElementById("holiday-card").classList.toggle("hidden", !noClasses);
+    if (noClasses) {
+      const weekday = new Date(todayInfo.dateStr + "T12:00:00").toLocaleDateString("en-GB", { weekday: "long" });
+      let reason = todayInfo.reason;
+      let heading = "Today is a Holiday ✨";
+      if (todayInfo.isWorking) {
+        heading = "Semester break";
+        const date = Calc.parseDateStr(beforeTerm ? startDate : endDate);
+        const label = date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+        reason = beforeTerm ? "Semester starts " + label : "Semester ended " + label;
+      } else if (reason === "Weekend") {
+        reason = weekday + " • Weekly Holiday";
+      } else if (reason === "Republic Day") {
+        reason = "Republic Day • National Holiday";
+      }
+      document.getElementById("holiday-heading").textContent = heading;
+      document.getElementById("holiday-reason").textContent = reason || weekday;
+    }
+    const statusLabels = {
+      present: "Present",
+      od: "OD",
+      absent: "Absent",
+      not_marked: "Unmarked",
+    };
+    const periods = Array.isArray(todayInfo.periods) ? todayInfo.periods : Array(7).fill("not_marked");
+    document.getElementById("today-period-strip").innerHTML = noClasses ? "" : periods
+      .map((status, index) => {
+        const safeStatus = statusLabels[status] ? status : "not_marked";
+        return `<button type="button" class="today-period-btn st-${safeStatus}" data-home-period="${index}" aria-pressed="${safeStatus !== "not_marked"}" aria-label="Period ${index + 1}: ${statusLabels[safeStatus]}. Tap to change status" title="Period ${index + 1}: ${statusLabels[safeStatus]}">${index + 1}</button>`;
+      })
+      .join("");
+
+    const pct = calc.pctWithOd;
+    const pctValue = Number.isFinite(pct) ? Math.max(0, Math.min(100, pct)) : 0;
+    const circumference = 2 * Math.PI * 49;
+    const ring = document.getElementById("home-attendance-ring");
+    const arc = document.getElementById("home-attendance-arc");
+    ring.classList.toggle("is-empty", pct === null);
+    if (pct === null) ring.removeAttribute("aria-valuenow");
+    else ring.setAttribute("aria-valuenow", pctValue.toFixed(1));
+    ring.setAttribute("aria-valuetext", pct === null ? "No attendance recorded" : `${Calc.formatPct(pct)} attendance with OD`);
+    arc.style.strokeDasharray = `${circumference}`;
+    arc.style.strokeDashoffset = `${circumference * (1 - pctValue / 100)}`;
+    document.getElementById("home-attendance-value").textContent =
+      pct === null ? "No data" : pct.toFixed(1) + "%";
+    document.getElementById("home-attendance-fraction").textContent = pct === null
+      ? "No periods recorded yet"
+      : `${calc.attendedWithOd} / ${calc.conductedPeriods} periods`;
+
+    const target = document.getElementById("home-attendance-target");
+    const targetText = calc.statusWithOd === "green"
+      ? "Above 75% Target"
+      : calc.statusWithOd === "orange"
+        ? "Near 75% Target"
+        : calc.statusWithOd === "red"
+          ? "Below 75% Target"
+          : "75% Target";
+    target.textContent = targetText;
+    target.className = `pill pill-${calc.statusWithOd || "neutral"}`;
+
+    const g = calc.goalWithOd;
+    const goalPct = Number.isFinite(calc.pctWithOd) ? Math.max(0, Math.min(100, calc.pctWithOd)) : 0;
+    const goalStatus = calc.statusWithOd || "neutral";
+    const marginText = g.marginPeriods >= 0
+      ? `Buffer: ${g.maxMissablePeriods} periods`
+      : `Deficit: ${Math.abs(g.marginPeriods)} periods`;
+    document.getElementById("details-goal-progress").innerHTML = `
+      <div class="details-goal-copy"><strong>${Calc.formatPct(calc.pctWithOd)}</strong><span>75% target</span></div>
+      <div class="progress-track details-goal-track"><div class="progress-fill fill-${goalStatus}" style="width:${goalPct.toFixed(1)}%"></div><span class="target-marker" title="75% target"></span></div>
+      <div class="details-goal-foot"><span>${esc(marginText)}</span><span>${g.requiredPeriods} periods to attend</span></div>`;
+
+    document.getElementById("details-timeline").innerHTML = noClasses
+      ? '<p class="timeline-note">No classes scheduled today.</p>' : `
+      <p class="timeline-note">Class times and subject codes are not set for this account yet.</p>
+      <div class="today-timeline-list">${periods.map((status, index) => {
+        const safeStatus = statusLabels[status] ? status : "not_marked";
+        return `<div class="today-timeline-row"><strong>${index + 1}</strong><span>Time not set</span><span>Subject not set</span><span class="timeline-status st-${safeStatus}">${statusLabels[safeStatus]}</span></div>`;
+      }).join("")}</div>`;
+  }
+
   // 1. OVERVIEW
   function renderOverview() {
     const todayStr = calc.todayStr;
@@ -125,6 +257,11 @@
     document.getElementById("today-quick-sub").textContent = todayInfo.isWorking
       ? `${todayStr} • ${todayInfo.regPresent} present, ${todayInfo.approvedOd} OD, ${todayInfo.absent} absent (${todayInfo.marked}/7 marked)`
       : `${todayStr} • ${todayInfo.reason} (Non-working day)`;
+
+    document.getElementById("mobile-quick-sub").textContent = todayInfo.isWorking
+      ? `${todayInfo.marked}/7 periods marked today`
+      : todayInfo.reason;
+    if (mobileLayout.matches) renderHomePanels(todayInfo);
 
     const cards = [
       {
@@ -178,28 +315,36 @@
       },
     ];
 
-    const grid = document.getElementById("overview-stats");
-    grid.innerHTML = cards
-      .map((c) => {
-        const cls = c.level ? `status-${c.level}` : "";
-        const pill = c.level
-          ? `<span class="pill pill-${c.level}">${statusBadgeText(c.level)}</span>`
+    function renderStatCard(c, isHero) {
+      const cls = c.level ? `status-${c.level}` : "";
+      const heroCls = isHero ? "hero-kpi" : "";
+      const pill = c.level
+        ? `<span class="pill pill-${c.level}">${statusBadgeText(c.level)}</span>`
+        : "";
+      const bar =
+        c.level !== undefined
+          ? `<div class="progress-track">
+               <div class="progress-fill fill-${c.level}" style="width:${Math.min(100, c.pct || 0).toFixed(1)}%"></div>
+               <div class="target-marker" title="75% Target"></div>
+             </div>`
           : "";
-        const bar =
-          c.level !== undefined
-            ? `<div class="progress-track">
-                 <div class="progress-fill fill-${c.level}" style="width:${Math.min(100, c.pct || 0).toFixed(1)}%"></div>
-                 <div class="target-marker" title="75% Target"></div>
-               </div>`
-            : "";
-        return `
-          <div class="stat-card ${cls}">
-            <div class="stat-label"><span>${esc(c.label)}</span>${pill}</div>
-            <div class="stat-value ${c.level ? `text-${c.level}` : ""}">${esc(c.value)}</div>
-            <div class="stat-sub">${esc(c.sub)}</div>
-            ${bar}
-          </div>`;
-      })
+      return `
+        <div class="stat-card ${heroCls} ${cls}">
+          <div class="stat-label"><span>${esc(c.label)}</span>${pill}</div>
+          <div class="stat-value ${c.level ? `text-${c.level}` : ""}">${esc(c.value)}</div>
+          <div class="stat-sub">${esc(c.sub)}</div>
+          ${bar}
+        </div>`;
+    }
+
+    document.getElementById("overview-hero").innerHTML = cards
+      .slice(0, 2)
+      .map((c) => renderStatCard(c, true))
+      .join("");
+
+    document.getElementById("overview-stats").innerHTML = cards
+      .slice(2)
+      .map((c) => renderStatCard(c, false))
       .join("");
 
     // Period Distribution Chart
@@ -257,9 +402,12 @@
 
   // 2. ATTENDANCE CALENDAR
   function renderCalendar() {
+    const mobile = mobileLayout.matches;
+    document.querySelector("#bulk-toggle-btn span").textContent =
+      bulkMode ? "Exit Bulk Select" : mobile ? "Bulk Select" : "Bulk Select Dates";
     const weekdaysEl = document.getElementById("cal-weekdays");
     weekdaysEl.innerHTML = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-      .map((w) => `<div class="cal-weekday">${w}</div>`)
+      .map((w) => `<div class="cal-weekday">${mobile ? w[0] : w}</div>`)
       .join("");
 
     const monthDate = new Date(calYear, calMonth, 1);
@@ -278,11 +426,13 @@
     const grid = document.getElementById("cal-grid");
     grid.innerHTML = "";
 
-    for (let i = 0; i < firstDay; i++) {
+    function appendBlank() {
       const empty = document.createElement("div");
       empty.className = "cal-cell empty";
+      empty.setAttribute("aria-hidden", "true");
       grid.appendChild(empty);
     }
+    for (let i = 0; i < firstDay; i++) appendBlank();
 
     for (let d = 1; d <= daysInMonth; d++) {
       const dateStr = `${calYear}-${String(calMonth + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
@@ -290,15 +440,37 @@
         dateStr >= state.semester.startDate && dateStr <= state.semester.endDate;
       const b = calc.dayMap[dateStr] || Calc.getDayBreakdown(dateStr, state);
 
-      const cell = document.createElement("div");
+      const cell = document.createElement(mobile ? "button" : "div");
       const classes = ["cal-cell", `st-${b.status}`];
       if (!inRange) classes.push("out-range");
       if (dateStr === calc.todayStr) classes.push("is-today");
       if (bulkMode && selectedDates.has(dateStr)) classes.push("selected");
       cell.className = classes.join(" ");
+      cell.addEventListener("click", () => {
+        if (bulkMode) {
+          if (selectedDates.has(dateStr)) selectedDates.delete(dateStr);
+          else selectedDates.add(dateStr);
+          document.getElementById("bulk-count").textContent = `${selectedDates.size} selected`;
+          renderCalendar();
+          if (mobile) grid.children[firstDay + d - 1].focus({ preventScroll: true });
+        } else {
+          openDayModal(dateStr, mobile);
+        }
+      });
+
+      if (mobile) {
+        cell.type = "button";
+        cell.dataset.date = dateStr;
+        cell.textContent = String(d);
+        const date = Calc.parseDateStr(dateStr).toLocaleDateString("en-GB", { dateStyle: "full" });
+        const status = b.isWorking ? b.status.replace("_", " ") : b.reason;
+        cell.setAttribute("aria-label", `${date}, ${status}`);
+        if (bulkMode) cell.setAttribute("aria-pressed", String(selectedDates.has(dateStr)));
+        if (dateStr === calc.todayStr) cell.setAttribute("aria-current", "date");
+      }
 
       // Proportional multi-color fill & glow for combination days (Present + OD + Absent)
-      if (b.isWorking && b.marked > 0) {
+      if (b.isWorking && b.marked > 0 && (!mobile || inRange)) {
         const typesCount =
           (b.regPresent > 0 ? 1 : 0) +
           (b.approvedOd > 0 ? 1 : 0) +
@@ -347,11 +519,21 @@
         }
       }
 
+      if (mobile) {
+        grid.appendChild(cell);
+        continue;
+      }
+
+      const activity = (state.calendarActivities || {})[dateStr] || null;
       let badgeText = "";
       if (!b.isWorking) {
         badgeText = b.reason;
       } else if (b.marked > 0) {
-        badgeText = `${b.regPresent + b.approvedOd}/7`;
+        badgeText = activity
+          ? `${b.regPresent + b.approvedOd}/7 • ${activity.label}`
+          : `${b.regPresent + b.approvedOd}/7`;
+      } else if (activity) {
+        badgeText = activity.label;
       } else {
         badgeText = dateStr > calc.todayStr ? "Upcoming" : "Unmarked";
       }
@@ -366,42 +548,95 @@
       top.append(numSpan, statusDot);
 
       const bottom = document.createElement("div");
-      bottom.className = "cal-day-badge";
-      bottom.title = b.reason;
+      bottom.className = activity && b.isWorking ? `cal-day-badge act-${activity.kind || "default"}` : "cal-day-badge";
+      bottom.title = activity ? `${b.reason} — ${activity.label}` : b.reason;
       bottom.textContent = badgeText;
 
       cell.append(top, bottom);
-      cell.addEventListener("click", () => {
-        if (bulkMode) {
-          if (selectedDates.has(dateStr)) selectedDates.delete(dateStr);
-          else selectedDates.add(dateStr);
-          document.getElementById("bulk-count").textContent = `${selectedDates.size} selected`;
-          renderCalendar();
-        } else {
-          openDayModal(dateStr);
-        }
-      });
-
       grid.appendChild(cell);
+    }
+    if (mobile) {
+      while (grid.childElementCount % 7) appendBlank();
     }
   }
 
   // 7-PERIOD DAY MODAL
-  function openDayModal(dateStr) {
+  const dayDialog = document.getElementById("day-modal");
+  const quickPeriods = document.getElementById("calendar-periods");
+  const periodCycle = ["not_marked", "present", "od", "absent"];
+
+  function nextPeriodStatus(status) {
+    const current = Math.max(0, periodCycle.indexOf(status));
+    return periodCycle[(current + 1) % periodCycle.length];
+  }
+
+  function renderQuickPeriods() {
+    const labels = { not_marked: "Unmarked", present: "Present", od: "OD", absent: "Absent" };
+    modalPeriods.forEach((status, index) => {
+      let button = quickPeriods.children[index];
+      if (!button) {
+        button = document.createElement("button");
+        button.type = "button";
+        button.textContent = String(index + 1);
+        button.addEventListener("click", () => {
+          modalPeriods[index] = nextPeriodStatus(modalPeriods[index]);
+          saveQuickDay();
+        });
+        quickPeriods.appendChild(button);
+      }
+      button.className = "today-period-btn st-" + status;
+      button.setAttribute("aria-label", `Period ${index + 1}: ${labels[status]}. Change status`);
+    });
+  }
+
+  function saveDayPeriods(date, periods, note) {
+    if (note || periods.some((status) => status !== "not_marked")) {
+      state.dailyAttendance[date] = { ...state.dailyAttendance[date], periods: periods.slice(), note };
+    } else {
+      delete state.dailyAttendance[date];
+    }
+    persistAndRender();
+  }
+
+  function saveQuickDay() {
+    saveDayPeriods(modalDate, modalPeriods, state.dailyAttendance[modalDate]?.note || "");
+    renderQuickPeriods();
+  }
+
+  function openDayModal(dateStr, compact = false) {
+    dayDialog.classList.toggle("calendar-editor", compact);
+    dayDialog.classList.toggle("quick-view", compact);
+    dayDialog.setAttribute("aria-labelledby", compact ? "calendar-day-title" : "day-modal-title");
+    loadModalDay(dateStr);
+    dayDialog.showModal();
+  }
+
+  function loadModalDay(dateStr) {
     modalDate = dateStr;
     const b = Calc.getDayBreakdown(dateStr, state);
     modalPeriods = b.periods.slice();
 
+    if (dayDialog.classList.contains("quick-view")) {
+      document.getElementById("calendar-day-title").textContent =
+        Calc.parseDateStr(dateStr).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+      document.getElementById("calendar-day-type").textContent =
+        b.isWorking ? "Working Day" : "Holiday • " + b.reason;
+      renderQuickPeriods();
+      return;
+    }
+
+    const activity = (state.calendarActivities || {})[dateStr];
     document.getElementById("day-modal-title").textContent = dateStr;
     document.getElementById("day-modal-sub").textContent = b.isWorking
-      ? "Working Day — mark up to 7 periods"
+      ? activity
+        ? `Working Day • ${activity.label}`
+        : "Working Day — mark up to 7 periods"
       : `Holiday (${b.reason})`;
 
     document.getElementById("day-note-input").value =
       (state.dailyAttendance[dateStr] && state.dailyAttendance[dateStr].note) || "";
 
     renderDayModalPeriods();
-    document.getElementById("day-modal-backdrop").classList.remove("hidden");
   }
 
   function renderDayModalPeriods() {
@@ -663,12 +898,12 @@
             : "pill-red";
 
       tr.innerHTML = `
-        <td>${esc(entry.date)}</td>
-        <td>${esc(entry.periodsCovered)} / 7</td>
-        <td>${esc(entry.reason)}</td>
-        <td>${esc(entry.description || "—")}</td>
-        <td><span class="pill ${statusCls}" style="text-transform:capitalize">${esc(entry.status)}</span></td>
-        <td class="no-print"></td>`;
+        <td data-label="Date">${esc(entry.date)}</td>
+        <td data-label="Periods">${esc(entry.periodsCovered)} / 7</td>
+        <td data-label="Reason">${esc(entry.reason)}</td>
+        <td data-label="Event">${esc(entry.description || "—")}</td>
+        <td data-label="Status"><span class="pill ${statusCls}" style="text-transform:capitalize">${esc(entry.status)}</span></td>
+        <td data-label="Actions" class="no-print"></td>`;
 
       const actionTd = tr.lastElementChild;
       const editBtn = document.createElement("button");
@@ -761,14 +996,14 @@
                 : "pill-neutral";
 
       tr.innerHTML = `
-        <td><strong>${esc(b.dateStr)}</strong></td>
-        <td>${esc(b.isWorking ? "Working" : b.reason)}</td>
-        <td>${b.regPresent}</td>
-        <td>${b.approvedOd}</td>
-        <td>${b.absent}</td>
-        <td>${b.isWorking ? `${b.marked} / 7` : "—"}</td>
-        <td><span class="pill ${pillCls}" style="text-transform:capitalize">${esc(b.status.replace("_", " "))}</span></td>
-        <td>${esc(note)}</td>`;
+        <td data-label="Date"><strong>${esc(b.dateStr)}</strong></td>
+        <td data-label="Day Type">${esc(b.isWorking ? "Working" : b.reason)}</td>
+        <td data-label="Present">${b.regPresent}</td>
+        <td data-label="Approved OD">${b.approvedOd}</td>
+        <td data-label="Absent">${b.absent}</td>
+        <td data-label="Marked / 7">${b.isWorking ? `${b.marked} / 7` : "—"}</td>
+        <td data-label="Status"><span class="pill ${pillCls}" style="text-transform:capitalize">${esc(b.status.replace("_", " "))}</span></td>
+        <td data-label="Notes">${esc(note)}</td>`;
 
       tr.addEventListener("click", () => openDayModal(b.dateStr));
       tbody.appendChild(tr);
@@ -864,37 +1099,439 @@
   }
 
   // Event Wiring
+  function bindPlanner() {
+    const dialog = document.getElementById("planner");
+    const view = document.getElementById("planner-view");
+    const image = document.getElementById("planner-image");
+    const captions = ["January–February 2027", "March–April 2027", "May 2027 & July term start"];
+    const previous = document.getElementById("planner-prev");
+    const next = document.getElementById("planner-next");
+    const minus = document.getElementById("planner-minus");
+    const plus = document.getElementById("planner-plus");
+    const fit = document.getElementById("planner-fit");
+    let page = 0;
+    let zoom = 1;
+
+    function resize(scale) {
+      const ratio = scale / zoom;
+      const x = (view.scrollLeft + view.clientWidth / 2) * ratio;
+      const y = (view.scrollTop + view.clientHeight / 2) * ratio;
+      zoom = scale;
+      const size = zoom * 100 + "%";
+      image.style.width = size;
+      image.style.height = size;
+      fit.textContent = size;
+      view.scrollTo(x - view.clientWidth / 2, y - view.clientHeight / 2);
+      minus.disabled = zoom === 1;
+      plus.disabled = zoom === 5;
+    }
+
+    function showPage(index) {
+      if (index < 0 || index >= captions.length) return;
+      page = index;
+      image.alt = "NICHE S4 and S6 academic planner, " + captions[page];
+      image.src = "assets/planner-2027-" + (page + 1) + ".png";
+      document.getElementById("planner-caption").textContent =
+        captions[page] + " · " + (page + 1) + " of " + captions.length;
+      previous.disabled = page === 0;
+      next.disabled = page === captions.length - 1;
+      resize(1);
+    }
+
+    document.getElementById("open-planner").onclick = () => {
+      dialog.showModal();
+      showPage(calYear === 2027 ? Math.min(2, Math.floor(calMonth / 2)) : 0);
+    };
+    previous.onclick = () => showPage(page - 1);
+    next.onclick = () => showPage(page + 1);
+    minus.onclick = () => resize(zoom - 1);
+    plus.onclick = () => resize(zoom + 1);
+    fit.onclick = () => resize(1);
+    let start;
+    view.addEventListener("touchstart", event => {
+      start = zoom === 1 && event.touches.length === 1 ? event.touches[0] : null;
+    }, { passive: true });
+    view.addEventListener("touchend", event => {
+      if (!start) return;
+      const end = event.changedTouches[0];
+      const dx = end.clientX - start.clientX;
+      const dy = end.clientY - start.clientY;
+      start = null;
+      if (Math.abs(dx) > 45 && Math.abs(dx) > 2 * Math.abs(dy)) {
+        showPage(page + (dx < 0 ? 1 : -1));
+      }
+    }, { passive: true });
+    document.getElementById("planner-close").onclick = () => dialog.close();
+    dialog.onclick = event => {
+      if (event.target !== dialog) return;
+      const box = dialog.getBoundingClientRect();
+      if (event.clientX < box.left || event.clientX > box.right ||
+          event.clientY < box.top || event.clientY > box.bottom) dialog.close();
+    };
+    mobileLayout.addEventListener("change", () => {
+      if (!mobileLayout.matches && dialog.open) dialog.close();
+    });
+  }
+
   function bindEvents() {
-    // Tabs
+    bindPlanner();
+    // Tabs + sliding pill indicator with squash & stretch
+    const tabIndicator = document.querySelector(".nav-tab-indicator");
+    function moveTabIndicator(targetBtn, animate = false) {
+      if (!tabIndicator || !targetBtn) return;
+      tabIndicator.style.width = `${targetBtn.offsetWidth}px`;
+      tabIndicator.style.setProperty("--pill-x", `${targetBtn.offsetLeft}px`);
+      tabIndicator.style.transform = `translateX(${targetBtn.offsetLeft}px)`;
+      if (animate) {
+        tabIndicator.classList.remove("is-squashing");
+        void tabIndicator.offsetWidth;
+        tabIndicator.classList.add("is-squashing");
+        window.setTimeout(() => tabIndicator.classList.remove("is-squashing"), 360);
+      }
+    }
+
+    const mobileDockIndicator = document.querySelector(".mobile-dock-indicator");
+    const mobileDock = document.querySelector(".mobile-bottom-nav");
+    let dockCollapseTimer = null;
+    let dockPointerStartX = null;
+    let ignoreNextDockClick = false;
+    const primaryDockTabs = ["overview", "calendar", "details", "predictor", "goal"];
+
+    function resetDockCollapseTimer() {
+      if (!mobileDock || !mobileLayout.matches) return;
+      mobileDock.classList.remove("is-collapsed");
+      mobileDock.querySelectorAll(".mobile-dock-btn").forEach((btn) => { btn.tabIndex = 0; });
+      requestAnimationFrame(() => {
+        const active = mobileDock.querySelector(".mobile-dock-btn.active");
+        if (active) moveMobileDockIndicator(active, false);
+      });
+      clearTimeout(dockCollapseTimer);
+      if (window.matchMedia("(max-width: 768px)").matches) {
+        dockCollapseTimer = window.setTimeout(() => {
+          if (!window.matchMedia("(max-width: 768px)").matches) return;
+          mobileDock.classList.add("is-collapsed");
+          mobileDock.querySelectorAll(".mobile-dock-btn").forEach((btn) => {
+            btn.tabIndex = btn.classList.contains("active") ? 0 : -1;
+          });
+          requestAnimationFrame(() => {
+            const active = mobileDock.querySelector(".mobile-dock-btn.active");
+            if (active) moveMobileDockIndicator(active, false);
+          });
+        }, 4000);
+      }
+    }
+
+    function moveMobileDockIndicator(targetBtn, animate = false) {
+      if (!mobileDockIndicator || !targetBtn) return;
+      if (!targetBtn.offsetWidth) return;
+      const nextX = targetBtn.offsetLeft;
+      const previousX = Number(mobileDockIndicator.dataset.x ?? nextX);
+      const previousWidth = Number(mobileDockIndicator.dataset.width ?? targetBtn.offsetWidth);
+      mobileDockIndicator.dataset.x = String(nextX);
+      mobileDockIndicator.dataset.width = String(targetBtn.offsetWidth);
+      mobileDockIndicator.style.width = `${targetBtn.offsetWidth}px`;
+      mobileDockIndicator.style.transform = `translate3d(${nextX}px,0,0)`;
+      if (!animate || reduceAnimations() || !mobileDockIndicator.animate) return;
+      const delta = nextX - previousX;
+      const movingRight = delta > 0;
+      const stretch = Math.min(2.8, 1 + Math.abs(delta) / Math.max(1, targetBtn.offsetWidth));
+      mobileDockIndicator.style.transformOrigin = movingRight ? "right center" : "left center";
+      mobileDockIndicator.animate([
+        { transform: `translate3d(${previousX}px,0,0) scaleX(${previousWidth / targetBtn.offsetWidth})` },
+        { offset: 0.24, transform: `translate3d(${nextX}px,0,0) scaleX(${stretch})` },
+        { offset: 0.76, transform: `translate3d(${nextX}px,0,0) scaleX(0.94)` },
+        { transform: `translate3d(${nextX}px,0,0) scaleX(1)` },
+      ], { duration: 500, easing: "cubic-bezier(0.2,1,0.35,1)" });
+    }
+
+    // Move the bound controls and reports without recreating their state.
+    function arrangeDashboard(event) {
+      const mobile = mobileLayout.matches;
+      const calendarCard = document.querySelector("#tab-calendar .cal-main-card");
+      const bulkToggle = document.getElementById("bulk-toggle-btn");
+      const bulkBar = document.getElementById("bulk-bar");
+      if (mobile) {
+        calendarCard.append(bulkToggle, bulkBar);
+      } else {
+        document.getElementById("desktop-bulk-actions").append(bulkToggle);
+        calendarCard.before(bulkBar);
+      }
+      if (event) renderCalendar();
+      const overview = document.getElementById("tab-overview");
+      const details = document.getElementById("tab-details");
+      const desktopActions = overview.querySelector(".overview-quick-actions");
+      const mobileActions = overview.querySelector(".home-quick-actions");
+      const present = document.getElementById("quick-present-btn");
+      const absent = document.getElementById("quick-absent-btn");
+      const edit = document.getElementById("quick-edit-btn");
+      for (const button of [present, absent, edit]) button.classList.toggle("btn-sm", !mobile);
+      present.classList.toggle("home-present-btn", mobile);
+      absent.classList.toggle("home-absent-btn", mobile);
+      if (mobile) {
+        mobileActions.prepend(present);
+        mobileActions.querySelector(".home-secondary-actions").append(absent, edit);
+      } else {
+        desktopActions.append(present, absent, edit);
+        closeMobileDrawer();
+      }
+
+      const charts = document.getElementById("overview-chart").closest(".grid-2");
+      charts.classList.toggle("details-chart-grid", mobile);
+      document.getElementById("overview-progress").previousElementSibling.textContent =
+        mobile ? "Semester Progress & 75% Goal" : "Semester Progress & Quick Goal";
+      const reports = [document.getElementById("overview-hero"), document.getElementById("overview-stats"), charts];
+      if (mobile) details.querySelector(".details-extra-grid").before(...reports);
+      else overview.append(...reports);
+
+      const historyPanel = document.getElementById("tab-history");
+      historyPanel.classList.toggle("tab-panel", !mobile);
+      historyPanel.classList.toggle("details-data-section", mobile);
+      historyPanel.classList.toggle("hidden", !mobile && activeTab !== "history");
+      if (mobile) details.append(historyPanel);
+      else document.getElementById("tab-insights").before(historyPanel);
+      updateClock();
+      if (mobile && event) renderOverview();
+      const destination = mobile && activeTab === "history"
+        ? "details" : !mobile && activeTab === "details" ? "overview" : activeTab;
+      switchTab(destination, false);
+    }
+
+    const initialTab = document.querySelector('.nav-tab[aria-selected="true"]') || document.querySelector(".nav-tab.active");
+    const initialDock = document.querySelector(".mobile-dock-btn.active");
+    requestAnimationFrame(() => {
+      moveTabIndicator(initialTab, false);
+      moveMobileDockIndicator(initialDock, false);
+    });
+    window.addEventListener("resize", () => {
+      if (mobileDock && !window.matchMedia("(max-width: 768px)").matches) {
+        clearTimeout(dockCollapseTimer);
+        mobileDock.classList.remove("is-collapsed");
+        mobileDock.querySelectorAll(".mobile-dock-btn").forEach((btn) => { btn.tabIndex = 0; });
+      } else if (mobileDock) {
+        resetDockCollapseTimer();
+      }
+      const cur = document.querySelector('.nav-tab[aria-selected="true"]') || document.querySelector(".nav-tab.active");
+      const curDock = document.querySelector(".mobile-dock-btn.active");
+      moveTabIndicator(cur, false);
+      moveMobileDockIndicator(curDock, false);
+    });
+
+    function switchTab(tabName, animatePill = true) {
+      resetDockCollapseTimer();
+      const tabChanged = tabName !== activeTab;
+      activeTab = tabName;
+      document.querySelector(".page-header.mobile-layout").classList.toggle("hidden", activeTab === "calendar");
+      let desktopBtn = null;
+      document.querySelectorAll(".nav-tab").forEach((t) => {
+        const isAct = t.dataset.tab === activeTab;
+        t.classList.toggle("active", isAct);
+        t.setAttribute("aria-selected", String(isAct));
+        if (isAct) desktopBtn = t;
+      });
+      document.querySelectorAll("[data-mobile-tab]").forEach((m) => {
+        m.classList.toggle("active", m.dataset.mobileTab === activeTab);
+      });
+
+      const dockMoreBtn = document.getElementById("mobile-dock-more");
+      let activeDockBtn = document.querySelector(`.mobile-bottom-nav [data-mobile-tab="${activeTab}"]`);
+      if (dockMoreBtn) {
+        const isSecondary = !activeDockBtn;
+        dockMoreBtn.classList.toggle("active", isSecondary);
+        if (isSecondary) activeDockBtn = dockMoreBtn;
+      }
+      document.querySelectorAll(".mobile-bottom-nav .mobile-dock-btn").forEach((button) => {
+        if (button.classList.contains("active")) button.setAttribute("aria-current", "page");
+        else button.removeAttribute("aria-current");
+      });
+
+      if (desktopBtn) {
+        moveTabIndicator(desktopBtn, animatePill);
+        desktopBtn.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
+      if (activeDockBtn) {
+        moveMobileDockIndicator(activeDockBtn, animatePill);
+      }
+      document.querySelectorAll(".tab-panel").forEach((panel) => {
+        panel.classList.toggle("hidden", panel.id !== `tab-${activeTab}`);
+      });
+      const moreTabs = ["details", "od", "insights"];
+      const moreSubnav = document.getElementById("more-subnav");
+      if (moreSubnav) moreSubnav.classList.toggle("hidden", !mobileLayout.matches || !moreTabs.includes(activeTab));
+      document.querySelectorAll("[data-more-tab]").forEach((button) => {
+        const isCurrent = button.dataset.moreTab === activeTab;
+        button.classList.toggle("active", isCurrent);
+        if (isCurrent) button.setAttribute("aria-current", "page");
+        else button.removeAttribute("aria-current");
+      });
+      if (tabChanged && mobileLayout.matches) {
+        const reduceMotion = reduceAnimations();
+        window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+      }
+    }
+
     document.querySelectorAll(".nav-tab").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab, true));
+    });
+    document.querySelectorAll("[data-more-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.moreTab, true));
+    });
+
+    // Mobile drawer + bottom dock
+    const mobileDrawer = document.getElementById("mobile-drawer");
+    const mobileBackdrop = document.getElementById("mobile-drawer-backdrop");
+    const mobileDrawerClose = document.getElementById("mobile-drawer-close");
+    const mobileDockMore = document.getElementById("mobile-dock-more");
+    const mobileSyncStatus = document.getElementById("mobile-sync-status");
+
+    function openMobileDrawer() {
+      if (!mobileDrawer || !mobileBackdrop) return;
+      resetDockCollapseTimer();
+      document.querySelectorAll(".mobile-drawer-item[data-mobile-tab]").forEach((item) => {
+        item.classList.toggle("active", item.dataset.mobileTab === activeTab);
+      });
+      if (mobileSyncStatus) {
+        const mainSync = document.getElementById("sync-status");
+        mobileSyncStatus.textContent = mainSync ? mainSync.textContent : "Synced";
+      }
+      mobileDrawer.classList.remove("hidden");
+      mobileBackdrop.classList.remove("hidden");
+      requestAnimationFrame(() => {
+        mobileDrawer.classList.add("is-open");
+        mobileBackdrop.classList.add("is-open");
+      });
+      mobileDrawer.setAttribute("aria-hidden", "false");
+      if (mobileDockMore) mobileDockMore.setAttribute("aria-expanded", "true");
+    }
+
+    function closeMobileDrawer() {
+      if (!mobileDrawer || !mobileBackdrop) return;
+      mobileDrawer.classList.remove("is-open");
+      mobileBackdrop.classList.remove("is-open");
+      mobileDrawer.setAttribute("aria-hidden", "true");
+      if (mobileDockMore) mobileDockMore.setAttribute("aria-expanded", "false");
+      window.setTimeout(() => {
+        if (!mobileDrawer.classList.contains("is-open")) {
+          mobileDrawer.classList.add("hidden");
+          mobileBackdrop.classList.add("hidden");
+        }
+      }, 280);
+    }
+
+    window.bindProfileSettings(currentStudent, state, persistAndRender, mobileLayout);
+    if (mobileDockMore) mobileDockMore.addEventListener("click", () => {
+      if (ignoreNextDockClick) { ignoreNextDockClick = false; return; }
+      if (mobileDock && mobileDock.classList.contains("is-collapsed")) {
+        resetDockCollapseTimer();
+        return;
+      }
+      openMobileDrawer();
+    });
+
+    if (mobileDock) {
+      // Keep the pill aligned while the five columns expand from the center.
+      if (window.ResizeObserver) {
+        new ResizeObserver(() => {
+          if (mobileLayout.matches && !mobileDock.classList.contains("is-collapsed")) {
+            moveMobileDockIndicator(mobileDock.querySelector(".mobile-dock-btn.active"));
+          }
+        }).observe(mobileDock);
+      }
+      mobileDock.addEventListener("pointerdown", (event) => {
+        if (mobileDock.classList.contains("is-collapsed")) {
+          ignoreNextDockClick = true;
+          dockPointerStartX = null;
+          resetDockCollapseTimer();
+          return;
+        }
+        ignoreNextDockClick = false;
+        dockPointerStartX = event.clientX;
+        resetDockCollapseTimer();
+      });
+      const finishDockGesture = (event) => {
+        if (ignoreNextDockClick) window.setTimeout(() => { ignoreNextDockClick = false; }, 300);
+        if (dockPointerStartX === null) return;
+        const deltaX = event.clientX - dockPointerStartX;
+        dockPointerStartX = null;
+        if (Math.abs(deltaX) < 42) return;
+        ignoreNextDockClick = true;
+        window.setTimeout(() => { ignoreNextDockClick = false; }, 0);
+        const route = ["overview", "calendar", "details", "predictor", "goal"];
+        const routeIndex = Math.max(0, route.indexOf(activeTab) < 0 ? 2 : route.indexOf(activeTab));
+        const nextIndex = Math.max(0, Math.min(route.length - 1, routeIndex + (deltaX < 0 ? 1 : -1)));
+        switchTab(route[nextIndex], true);
+      };
+      mobileDock.addEventListener("pointerup", finishDockGesture);
+      window.addEventListener("pointerup", finishDockGesture);
+      mobileDock.addEventListener("pointercancel", () => {
+        dockPointerStartX = null;
+        ignoreNextDockClick = false;
+      });
+      mobileDock.addEventListener("keydown", (event) => {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        const routeIndex = Math.max(0, primaryDockTabs.indexOf(activeTab) < 0 ? 2 : primaryDockTabs.indexOf(activeTab));
+        const nextIndex = Math.max(0, Math.min(primaryDockTabs.length - 1, routeIndex + (event.key === "ArrowRight" ? 1 : -1)));
+        switchTab(primaryDockTabs[nextIndex], true);
+        document.querySelector(`.mobile-bottom-nav [data-mobile-tab="${primaryDockTabs[nextIndex]}"]`)?.focus();
+      });
+    }
+    if (mobileLayout.matches) arrangeDashboard();
+    mobileLayout.addEventListener("change", arrangeDashboard);
+    if (mobileDrawerClose) mobileDrawerClose.addEventListener("click", closeMobileDrawer);
+    if (mobileBackdrop) mobileBackdrop.addEventListener("click", closeMobileDrawer);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && mobileDrawer && mobileDrawer.classList.contains("is-open")) {
+        closeMobileDrawer();
+      }
+    });
+
+    document.querySelectorAll("[data-mobile-tab]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        activeTab = btn.dataset.tab;
-        document.querySelectorAll(".nav-tab").forEach((t) => {
-          const isAct = t.dataset.tab === activeTab;
-          t.classList.toggle("active", isAct);
-          t.setAttribute("aria-selected", String(isAct));
-        });
-        document.querySelectorAll(".tab-panel").forEach((panel) => {
-          panel.classList.toggle("hidden", panel.id !== `tab-${activeTab}`);
-        });
+        if (btn.closest(".mobile-bottom-nav") && ignoreNextDockClick) {
+          ignoreNextDockClick = false;
+          return;
+        }
+        if (btn.closest(".mobile-bottom-nav") && mobileDock && mobileDock.classList.contains("is-collapsed")) {
+          resetDockCollapseTimer();
+          return;
+        }
+        switchTab(btn.dataset.mobileTab, true);
+        closeMobileDrawer();
       });
     });
+
+    const mobileResetBtn = document.getElementById("mobile-reset-btn");
+    const mobileSignoutBtn = document.getElementById("mobile-signout-btn");
+    if (mobileResetBtn) {
+      mobileResetBtn.addEventListener("click", () => {
+        closeMobileDrawer();
+        document.getElementById("reset-attendance-btn").click();
+      });
+    }
+    if (mobileSignoutBtn) {
+      mobileSignoutBtn.addEventListener("click", () => {
+        closeMobileDrawer();
+        document.getElementById("signout-btn").click();
+      });
+    }
 
     // Sign out
     document.getElementById("signout-btn").addEventListener("click", () => {
       localStorage.removeItem(SESSION_KEY);
+      sessionStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(KEEP_SIGNED_IN_KEY);
       window.location.replace("index.html");
     });
 
     // Reset all attendance data (requires typing RESET)
-    const resetBackdrop = document.getElementById("reset-modal-backdrop");
+    const resetDialog = document.getElementById("reset-modal");
     const resetInput = document.getElementById("reset-confirm-input");
     const resetOkBtn = document.getElementById("reset-modal-ok");
 
     document.getElementById("reset-attendance-btn").addEventListener("click", () => {
       resetInput.value = "";
       resetOkBtn.disabled = true;
-      resetBackdrop.classList.remove("hidden");
+      resetDialog.showModal();
       resetInput.focus();
     });
 
@@ -903,19 +1540,36 @@
     });
 
     document.getElementById("reset-modal-cancel").addEventListener("click", () => {
-      resetBackdrop.classList.add("hidden");
+      resetDialog.close();
     });
 
     resetOkBtn.addEventListener("click", () => {
       if (resetInput.value.trim() !== "RESET") return;
       state.dailyAttendance = {};
       state.odEntries = [];
-      resetBackdrop.classList.add("hidden");
+      resetDialog.close();
       persistAndRender();
       showNotice("All attendance data has been reset.");
     });
 
     // Overview quick actions
+    document.getElementById("today-period-strip").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-home-period]");
+      if (!button) return;
+      const index = Number(button.dataset.homePeriod);
+      const date = calc.todayStr;
+      const day = state.dailyAttendance[date] || {};
+      const periods = Array.isArray(day.periods) ? day.periods.slice(0, 7) : Array(7).fill("not_marked");
+      while (periods.length < 7) periods.push("not_marked");
+      periods[index] = nextPeriodStatus(periods[index]);
+      if (periods.every((period) => period === "not_marked") && !day.note) {
+        delete state.dailyAttendance[date];
+      } else {
+        state.dailyAttendance[date] = { ...day, periods };
+      }
+      persistAndRender();
+    });
+
     document.getElementById("quick-present-btn").addEventListener("click", () => {
       const d = calc.todayStr;
       state.dailyAttendance[d] = {
@@ -947,18 +1601,23 @@
       if (calMonth > 11) { calMonth = 0; calYear++; }
       renderCalendar();
     });
-    document.getElementById("cal-today").addEventListener("click", () => {
+    function showCurrentMonth() {
       const now = new Date();
       calYear = now.getFullYear();
       calMonth = now.getMonth();
       renderCalendar();
+    }
+    document.getElementById("cal-today").addEventListener("click", showCurrentMonth);
+    document.getElementById("view-holiday-calendar").addEventListener("click", () => {
+      switchTab("calendar");
+      showCurrentMonth();
     });
 
     document.getElementById("bulk-toggle-btn").addEventListener("click", () => {
       bulkMode = !bulkMode;
       selectedDates.clear();
       document.getElementById("bulk-bar").classList.toggle("hidden", !bulkMode);
-      document.getElementById("bulk-toggle-btn").textContent = bulkMode ? "Exit Bulk Select" : "Bulk Select Dates";
+      document.getElementById("bulk-toggle-btn").setAttribute("aria-expanded", String(bulkMode));
       document.getElementById("bulk-count").textContent = "0 selected";
       renderCalendar();
     });
@@ -983,8 +1642,64 @@
     });
 
     // Day modal controls
-    document.getElementById("day-modal-close").addEventListener("click", () => {
-      document.getElementById("day-modal-backdrop").classList.add("hidden");
+    function closeDayDialog() {
+      if (dayDialog.classList.contains("closing")) return;
+      if (!dayDialog.classList.contains("calendar-editor") || reduceAnimations()) {
+        dayDialog.close();
+        return;
+      }
+      dayDialog.classList.add("closing");
+      window.setTimeout(() => {
+        dayDialog.close();
+        dayDialog.classList.remove("closing");
+      }, 160);
+    }
+    dayDialog.addEventListener("cancel", (event) => {
+      if (!dayDialog.classList.contains("calendar-editor")) return;
+      event.preventDefault();
+      closeDayDialog();
+    });
+    dayDialog.addEventListener("close", () => {
+      // A quick save rebuilds the grid, replacing the original focus target.
+      if (dayDialog.classList.contains("calendar-editor") && activeTab === "calendar") {
+        document.querySelector(`#cal-grid [data-date="${modalDate}"]`)?.focus({ preventScroll: true });
+      }
+    });
+    dayDialog.addEventListener("click", (event) => {
+      if (event.target !== dayDialog || !dayDialog.classList.contains("calendar-editor")) return;
+      const rect = dayDialog.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right ||
+          event.clientY < rect.top || event.clientY > rect.bottom) closeDayDialog();
+    });
+    document.getElementById("day-modal-close").addEventListener("click", closeDayDialog);
+    document.getElementById("calendar-close").addEventListener("click", closeDayDialog);
+    dayDialog.querySelectorAll("[data-day-step]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const date = Calc.parseDateStr(modalDate);
+        date.setDate(date.getDate() + Number(button.dataset.dayStep));
+        if (calMonth !== date.getMonth() || calYear !== date.getFullYear()) {
+          calMonth = date.getMonth();
+          calYear = date.getFullYear();
+          renderCalendar();
+        }
+        loadModalDay(Calc.toDateStr(date));
+      });
+    });
+    dayDialog.querySelectorAll("[data-mark-day]").forEach((button) => {
+      button.addEventListener("click", () => {
+        modalPeriods.fill(button.dataset.markDay);
+        saveQuickDay();
+      });
+    });
+    document.getElementById("calendar-save").addEventListener("click", () => {
+      if (saveTimer) savePendingState();
+      closeDayDialog();
+    });
+    document.getElementById("calendar-edit").addEventListener("click", () => {
+      dayDialog.classList.remove("quick-view");
+      dayDialog.setAttribute("aria-labelledby", "day-modal-title");
+      loadModalDay(modalDate);
+      document.getElementById("day-modal-close").focus();
     });
     document.getElementById("day-all-present").addEventListener("click", () => {
       modalPeriods = Array(7).fill("present");
@@ -1001,14 +1716,8 @@
     document.getElementById("day-save-btn").addEventListener("click", () => {
       if (!modalDate) return;
       const note = document.getElementById("day-note-input").value.trim();
-      const hasAny = modalPeriods.some((p) => p !== "not_marked") || note;
-      if (hasAny) {
-        state.dailyAttendance[modalDate] = { periods: modalPeriods.slice(), note };
-      } else {
-        delete state.dailyAttendance[modalDate];
-      }
-      document.getElementById("day-modal-backdrop").classList.add("hidden");
-      persistAndRender();
+      closeDayDialog();
+      saveDayPeriods(modalDate, modalPeriods, note);
     });
 
     // OD Form
@@ -1120,6 +1829,9 @@
   async function init() {
     updateClock();
     setInterval(updateClock, 30000);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && mobileLayout.matches) updateClock();
+    });
 
     currentStudent = getSavedStudent();
     if (!currentStudent) {
@@ -1129,6 +1841,8 @@
 
     document.getElementById("user-roll").textContent = `Roll No: ${currentStudent.rollNo}`;
     document.getElementById("welcome-heading").textContent = `Good morning, ${currentStudent.name}!`;
+    document.getElementById("mobile-roll").textContent = `Roll No: ${currentStudent.rollNo}`;
+    updateClock();
     document.getElementById("od-date").value = Calc.toDateStr(new Date());
 
     const loaded = await Store.loadState(currentStudent.rollNo);

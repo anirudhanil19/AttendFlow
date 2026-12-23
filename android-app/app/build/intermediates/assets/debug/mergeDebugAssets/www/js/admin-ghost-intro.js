@@ -2,9 +2,16 @@
   const intro = document.getElementById("admin-ghost-intro");
   if (!intro) return;
 
+  const navEntries = performance.getEntriesByType && performance.getEntriesByType("navigation");
+  const isReload = navEntries && navEntries.length > 0
+    ? navEntries[0].type === "reload"
+    : Boolean(performance.navigation && performance.navigation.type === 1);
+  const keepSignedIn = localStorage.getItem("attendflow_keep_signed_in") === "1";
+
   const shouldPlay =
+    !(isReload && !keepSignedIn) &&
     sessionStorage.getItem("ghost_admin_intro") === "1" &&
-    Boolean(localStorage.getItem("attendflow_admin"));
+    Boolean(localStorage.getItem("attendflow_admin") || sessionStorage.getItem("attendflow_admin"));
   sessionStorage.removeItem("ghost_admin_intro");
 
   function revealAdmin() {

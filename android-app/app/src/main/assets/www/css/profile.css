@@ -1,0 +1,157 @@
+#profile-settings {
+  width: min(410px, calc(100vw - 36px));
+  max-height: min(84dvh, 720px);
+  padding: 18px 20px 8px;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  box-shadow: 0 24px 70px #0008, 0 0 26px var(--accent-soft);
+  overscroll-behavior: contain;
+}
+#profile-settings::backdrop {
+  background: #0009;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+#profile-settings header, .setting-line, #color-options, .profile-identity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#profile-settings h2 { margin: 0; font-size: 1.45rem; letter-spacing: -.03em; }
+#profile-settings :where(button:not(.btn)) {
+  color: inherit;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+}
+#profile-settings #settings-close { font-size: 26px; width: 36px; height: 36px; color: var(--text-muted); }
+.profile-identity { justify-content: flex-start; gap: 16px; margin: 18px 0; overflow-wrap: anywhere; }
+.profile-identity small { display: block; margin-top: 3px; color: var(--text-muted); }
+#profile-settings :is(#choose-photo,#reset-color,#remove-photo) {
+  min-height: 32px;
+  font-size: .85rem;
+  font-weight: 600;
+  color: var(--accent-hover);
+}
+#profile-settings #remove-photo { color: var(--text-muted); margin-left: 10px; }
+#profile-preview {
+  display: grid;
+  place-items: center;
+  flex: 0 0 68px;
+  height: 68px;
+  font-size: 1.7rem;
+  font-weight: 700;
+  background: var(--accent-soft);
+  border-radius: 50%;
+}
+#profile-preview img, #mobile-menu-btn img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+#mobile-menu-btn:has(img) { padding: 2px; }
+#mobile-menu-btn:has(img) svg { display: none; }
+#profile-settings section, #profile-settings .setting-row {
+  width: 100%;
+  text-align: left;
+  padding: 15px 0;
+  border-top: 1px solid var(--border);
+  font-size: .94rem;
+}
+#profile-settings section { padding-top: 9px; }
+#color-options { gap: 6px; margin: 9px 3px 3px; }
+#color-options button, .custom-color {
+  position: relative;
+  width: min(8vw, 34px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+#color-options button[aria-pressed="true"], .custom-color.chosen, .custom-color:focus-within {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+.custom-color {
+  display: grid;
+  place-items: center;
+  background: conic-gradient(#f45, #fc4, #4c9, #39f, #b6f, #f45);
+  color: white;
+  text-shadow: 0 1px 4px #000;
+  font-size: 1.3rem;
+}
+.custom-color.chosen { background: var(--profile-accent); color: var(--profile-ink); }
+#profile-color { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+#profile-motion { accent-color: var(--accent); width: 20px; height: 20px; margin: 0; }
+#profile-settings summary { cursor: pointer; }
+#password-form { display: grid; gap: 12px; margin-top: 14px; font-size: .83rem; }
+#password-form input { width: 100%; margin-top: 5px; font-size: 1rem; }
+#profile-message { font-size: .86rem; color: var(--text-muted); }
+#profile-message:empty { display: none; }
+#profile-settings #settings-signout { color: var(--danger); }
+body:has(#profile-settings[open]) { overflow: hidden; }
+
+:root.custom-accent {
+  --accent: var(--profile-accent);
+  --accent-ink: var(--profile-ink);
+  --accent-hover: var(--profile-dark-text);
+  --accent-soft: color-mix(in srgb, var(--accent) 15%, transparent);
+  --border-strong: color-mix(in srgb, var(--accent) 40%, transparent);
+  --surface-hover: var(--accent-soft);
+}
+:root.custom-accent[data-theme="light"] { --accent-hover: var(--profile-light-text); }
+:root.custom-accent .student-dashboard .btn-primary,
+:root.custom-accent .calendar-day-actions [data-mark-day="present"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+  box-shadow: 0 4px 14px var(--accent-soft);
+}
+:root.custom-accent .student-dashboard :is(.mobile-dock-btn.active,.more-tab.active,.attendance-ring strong),
+:root.custom-accent .student-dashboard #tab-calendar :is(#bulk-toggle-btn,#cal-today) { color: var(--accent-hover); }
+:root.custom-accent .student-dashboard #home-attendance-ring .attendance-ring-arc {
+  stroke: var(--accent);
+  filter: drop-shadow(0 0 5px var(--border-strong));
+}
+:root.custom-accent .student-dashboard #home-attendance-ring .attendance-ring-track { stroke: var(--accent-soft); }
+:root.custom-accent .student-dashboard :is(.mobile-dock-indicator,.more-tab.active) {
+  background: var(--accent-soft);
+  border-color: var(--border-strong);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+:root.custom-accent .student-dashboard .mobile-dock-btn.active svg { filter: drop-shadow(0 0 5px var(--border-strong)); }
+:root.custom-accent .student-dashboard :is(.mobile-bottom-nav.is-collapsed,.holiday-card,#day-modal.calendar-editor,#tab-calendar .cal-main-card) {
+  box-shadow: 0 6px 26px var(--accent-soft);
+}
+:root.custom-accent .student-dashboard .holiday-card {
+  background: linear-gradient(130deg,var(--accent-soft),transparent),var(--surface);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+:root.custom-accent .student-dashboard :is(.holiday-heading-row svg,#holiday-reason) { color: var(--accent-hover); }
+:root.custom-accent .student-dashboard #holiday-reason { background: var(--accent-soft); }
+:root.custom-accent body.student-dashboard { background-image: radial-gradient(ellipse at top left,var(--accent-soft),transparent 55%); }
+:root.low-motion *, :root.low-motion *::before, :root.low-motion *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+.color-glitch {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  color: var(--accent);
+  font: bold 15px/1 monospace;
+  padding-top: 16vh;
+  text-shadow: 4px 15vh currentColor,-16px 34vh currentColor,26px 60vh currentColor;
+  background: repeating-linear-gradient(0deg,transparent 0 7px,var(--accent-soft) 7px 9px);
+  animation: signal-shift 400ms steps(5) forwards;
+}
+#profile-settings:has(.color-glitch)::backdrop {
+  background: repeating-linear-gradient(0deg, transparent 0 5px, var(--accent-soft) 5px 7px), #0007;
+  backdrop-filter: blur(3px);
+}
+body:has(.color-glitch) :is(.topbar,main) { animation: signal-shift 360ms steps(5); }
+@keyframes signal-shift {
+  0%,100% { transform: translateX(0); }
+  20% { transform: translateX(-5px) skewX(1deg); filter: drop-shadow(5px 0 var(--accent)); }
+  45% { transform: translateX(6px); }
+  70% { transform: translateX(-2px); filter: drop-shadow(-3px 0 var(--accent)); }
+}

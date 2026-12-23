@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="attendflow_bg">#050506</color>
-    <color name="ic_launcher_background">#050506</color>
+    <color name="attendflow_bg">#111111</color>
+    <color name="ic_launcher_background">#000000</color>
     <style name="AttendFlowTheme" parent="android:Theme.DeviceDefault.NoActionBar">
         <item name="android:windowBackground">@color/attendflow_bg</item>
         <item name="android:statusBarColor">@color/attendflow_bg</item>

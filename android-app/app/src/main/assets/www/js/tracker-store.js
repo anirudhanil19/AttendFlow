@@ -1,8 +1,39 @@
 (function (global) {
   function defaultSemesterDates() {
     return {
-      startDate: "2026-12-01",
-      endDate: "2027-04-06",
+      startDate: "2027-01-04",
+      endDate: "2027-04-30",
+    };
+  }
+
+  function defaultCalendarActivities() {
+    return {
+      "2027-01-04": { label: "Instruction Begins (FWD 1)", kind: "milestone" },
+      "2027-01-06": { label: "Class/Programme Committee Formation", kind: "committee" },
+      "2027-01-07": { label: "First Class & Course Committee Meeting", kind: "committee" },
+      "2027-02-09": { label: "First Programme Committee Meeting", kind: "committee" },
+      "2027-02-11": { label: "First Series Test", kind: "exam" },
+      "2027-02-12": { label: "First Series Test", kind: "exam" },
+      "2027-02-15": { label: "First Series Test", kind: "exam" },
+      "2027-02-16": { label: "First Series Test", kind: "exam" },
+      "2027-02-17": { label: "First Series Test", kind: "exam" },
+      "2027-02-18": { label: "First Series Test", kind: "exam" },
+      "2027-02-19": { label: "Review of First Series Test", kind: "committee" },
+      "2027-02-24": { label: "Internal Practical Test - I", kind: "exam" },
+      "2027-03-15": { label: "2nd Programme Committee & Exam Fee", kind: "committee" },
+      "2027-03-16": { label: "Odd Sem Exam Fee Payment", kind: "fee" },
+      "2027-03-17": { label: "Series Test - II", kind: "exam" },
+      "2027-03-18": { label: "Series Test - II", kind: "exam" },
+      "2027-03-19": { label: "Series Test - II", kind: "exam" },
+      "2027-03-22": { label: "Series Test - II & Exam Fee (Fine)", kind: "exam" },
+      "2027-03-23": { label: "Series Test - II & Exam Fee (Fine)", kind: "exam" },
+      "2027-03-24": { label: "Series Test - II & Exam Fee (Fine)", kind: "exam" },
+      "2027-03-25": { label: "Odd Sem Exam Fee (with fine)", kind: "fee" },
+      "2027-03-29": { label: "Review of Second Series Test", kind: "committee" },
+      "2027-04-09": { label: "Internal Practical Test - II", kind: "exam" },
+      "2027-04-20": { label: "Third Programme Committee Meeting", kind: "committee" },
+      "2027-04-22": { label: "Series Test - III / Model Exam", kind: "exam" },
+      "2027-04-30": { label: "LWD & Review of Model Exam", kind: "milestone" },
     };
   }
 
@@ -13,11 +44,18 @@
         sundaysOff: true,
         saturdaysOff: "all", // 'none' | 'all' | '2nd_4th'
       },
-      calendarMeta: null,
+      calendarMeta: { fileName: "NICHE Academic Planner 2026-2027 EVEN (S4, S6)" },
       extractedHolidays: {},
       calendarOverrides: {
-        "2026-12-25": { type: "holiday", label: "Christmas Holiday" },
+        "2027-01-15": { type: "holiday", label: "Pongal Holiday" },
+        "2027-01-26": { type: "holiday", label: "Republic Day" },
+        "2027-03-10": { type: "holiday", label: "Ramzan" },
+        "2027-03-26": { type: "holiday", label: "Good Friday" },
+        "2027-04-08": { type: "holiday", label: "Telugu New Year" },
+        "2027-04-14": { type: "holiday", label: "Tamil New Year / Ambedkar Jayanti" },
+        "2027-04-19": { type: "holiday", label: "Holiday" },
       },
+      calendarActivities: defaultCalendarActivities(),
       dailyAttendance: {},
       odEntries: [],
     };
@@ -29,10 +67,12 @@
     return {
       semester: { ...def.semester, ...(raw.semester || {}) },
       weekends: { ...def.weekends, ...(raw.weekends || {}) },
-      calendarMeta: raw.calendarMeta || null,
+      calendarMeta: raw.calendarMeta || def.calendarMeta,
       extractedHolidays: raw.extractedHolidays || {},
-      calendarOverrides: raw.calendarOverrides || {},
+      calendarOverrides: raw.calendarOverrides || def.calendarOverrides,
+      calendarActivities: raw.calendarActivities || def.calendarActivities,
       dailyAttendance: raw.dailyAttendance || {},
+      preferences: raw.preferences && typeof raw.preferences === "object" ? raw.preferences : {},
       odEntries: Array.isArray(raw.odEntries) ? raw.odEntries : [],
     };
   }
@@ -176,6 +216,7 @@
       baseState.calendarMeta = globalSettings.calendarMeta || baseState.calendarMeta;
       baseState.extractedHolidays = globalSettings.extractedHolidays || {};
       baseState.calendarOverrides = globalSettings.calendarOverrides || {};
+      baseState.calendarActivities = globalSettings.calendarActivities || defaultCalendarActivities();
     }
 
     try {

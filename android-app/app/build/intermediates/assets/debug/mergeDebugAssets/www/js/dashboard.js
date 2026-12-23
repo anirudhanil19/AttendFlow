@@ -1,5 +1,6 @@
 (function () {
   const SESSION_KEY = "attendflow_student";
+  const KEEP_SIGNED_IN_KEY = "attendflow_keep_signed_in";
   const Calc = window.AttendanceCalc;
   const Store = window.TrackerStore;
   const PdfParser = window.PdfCalendarParser;
@@ -8,8 +9,8 @@
   let state = null;
   let calc = null;
   let activeTab = "overview";
-  let calYear = new Date().getFullYear();
-  let calMonth = new Date().getMonth();
+  let calYear = 2027;
+  let calMonth = 0; // Starts at Jan 2027 (instruction begins Jan 4)
   let bulkMode = false;
   let selectedDates = new Set();
   let modalDate = null;
@@ -29,9 +30,27 @@
       .replace(/"/g, "&quot;");
   }
 
+  function isPageReload() {
+    try {
+      const entries = performance.getEntriesByType && performance.getEntriesByType("navigation");
+      if (entries && entries.length > 0) return entries[0].type === "reload";
+      return Boolean(performance.navigation && performance.navigation.type === 1);
+    } catch {
+      return false;
+    }
+  }
+
   function getSavedStudent() {
     try {
-      const raw = localStorage.getItem(SESSION_KEY);
+      const keepSignedIn = localStorage.getItem(KEEP_SIGNED_IN_KEY) === "1";
+      if (!keepSignedIn && isPageReload()) {
+        sessionStorage.removeItem(SESSION_KEY);
+        localStorage.removeItem(SESSION_KEY);
+        return null;
+      }
+      const raw = keepSignedIn
+        ? localStorage.getItem(SESSION_KEY)
+        : sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       return parsed && parsed.rollNo && parsed.name ? parsed : null;
@@ -59,18 +78,18 @@
 
   function showConfirm(title, message) {
     return new Promise((resolve) => {
-      const backdrop = document.getElementById("confirm-backdrop");
+      const dialog = document.getElementById("confirm-modal");
       document.getElementById("confirm-title").textContent = title;
       document.getElementById("confirm-message").textContent = message;
-      backdrop.classList.remove("hidden");
 
       const okBtn = document.getElementById("confirm-ok");
       const cancelBtn = document.getElementById("confirm-cancel");
 
       function cleanup(val) {
-        backdrop.classList.add("hidden");
+        if (dialog.open) dialog.close();
         okBtn.removeEventListener("click", onOk);
         cancelBtn.removeEventListener("click", onCancel);
+        dialog.removeEventListener("cancel", onCancel);
         resolve(val);
       }
       function onOk() { cleanup(true); }
@@ -78,6 +97,8 @@
 
       okBtn.addEventListener("click", onOk);
       cancelBtn.addEventListener("click", onCancel);
+      dialog.addEventListener("cancel", onCancel);
+      dialog.showModal();
     });
   }
 
@@ -178,28 +199,36 @@
       },
     ];
 
-    const grid = document.getElementById("overview-stats");
-    grid.innerHTML = cards
-      .map((c) => {
-        const cls = c.level ? `status-${c.level}` : "";
-        const pill = c.level
-          ? `<span class="pill pill-${c.level}">${statusBadgeText(c.level)}</span>`
+    function renderStatCard(c, isHero) {
+      const cls = c.level ? `status-${c.level}` : "";
+      const heroCls = isHero ? "hero-kpi" : "";
+      const pill = c.level
+        ? `<span class="pill pill-${c.level}">${statusBadgeText(c.level)}</span>`
+        : "";
+      const bar =
+        c.level !== undefined
+          ? `<div class="progress-track">
+               <div class="progress-fill fill-${c.level}" style="width:${Math.min(100, c.pct || 0).toFixed(1)}%"></div>
+               <div class="target-marker" title="75% Target"></div>
+             </div>`
           : "";
-        const bar =
-          c.level !== undefined
-            ? `<div class="progress-track">
-                 <div class="progress-fill fill-${c.level}" style="width:${Math.min(100, c.pct || 0).toFixed(1)}%"></div>
-                 <div class="target-marker" title="75% Target"></div>
-               </div>`
-            : "";
-        return `
-          <div class="stat-card ${cls}">
-            <div class="stat-label"><span>${esc(c.label)}</span>${pill}</div>
-            <div class="stat-value ${c.level ? `text-${c.level}` : ""}">${esc(c.value)}</div>
-            <div class="stat-sub">${esc(c.sub)}</div>
-            ${bar}
-          </div>`;
-      })
+      return `
+        <div class="stat-card ${heroCls} ${cls}">
+          <div class="stat-label"><span>${esc(c.label)}</span>${pill}</div>
+          <div class="stat-value ${c.level ? `text-${c.level}` : ""}">${esc(c.value)}</div>
+          <div class="stat-sub">${esc(c.sub)}</div>
+          ${bar}
+        </div>`;
+    }
+
+    document.getElementById("overview-hero").innerHTML = cards
+      .slice(0, 2)
+      .map((c) => renderStatCard(c, true))
+      .join("");
+
+    document.getElementById("overview-stats").innerHTML = cards
+      .slice(2)
+      .map((c) => renderStatCard(c, false))
       .join("");
 
     // Period Distribution Chart
@@ -347,11 +376,16 @@
         }
       }
 
+      const activity = (state.calendarActivities || {})[dateStr] || null;
       let badgeText = "";
       if (!b.isWorking) {
         badgeText = b.reason;
       } else if (b.marked > 0) {
-        badgeText = `${b.regPresent + b.approvedOd}/7`;
+        badgeText = activity
+          ? `${b.regPresent + b.approvedOd}/7 • ${activity.label}`
+          : `${b.regPresent + b.approvedOd}/7`;
+      } else if (activity) {
+        badgeText = activity.label;
       } else {
         badgeText = dateStr > calc.todayStr ? "Upcoming" : "Unmarked";
       }
@@ -366,8 +400,8 @@
       top.append(numSpan, statusDot);
 
       const bottom = document.createElement("div");
-      bottom.className = "cal-day-badge";
-      bottom.title = b.reason;
+      bottom.className = activity && b.isWorking ? `cal-day-badge act-${activity.kind || "default"}` : "cal-day-badge";
+      bottom.title = activity ? `${b.reason} — ${activity.label}` : b.reason;
       bottom.textContent = badgeText;
 
       cell.append(top, bottom);
@@ -392,16 +426,19 @@
     const b = Calc.getDayBreakdown(dateStr, state);
     modalPeriods = b.periods.slice();
 
+    const activity = (state.calendarActivities || {})[dateStr];
     document.getElementById("day-modal-title").textContent = dateStr;
     document.getElementById("day-modal-sub").textContent = b.isWorking
-      ? "Working Day — mark up to 7 periods"
+      ? activity
+        ? `Working Day • ${activity.label}`
+        : "Working Day — mark up to 7 periods"
       : `Holiday (${b.reason})`;
 
     document.getElementById("day-note-input").value =
       (state.dailyAttendance[dateStr] && state.dailyAttendance[dateStr].note) || "";
 
     renderDayModalPeriods();
-    document.getElementById("day-modal-backdrop").classList.remove("hidden");
+    document.getElementById("day-modal").showModal();
   }
 
   function renderDayModalPeriods() {
@@ -663,12 +700,12 @@
             : "pill-red";
 
       tr.innerHTML = `
-        <td>${esc(entry.date)}</td>
-        <td>${esc(entry.periodsCovered)} / 7</td>
-        <td>${esc(entry.reason)}</td>
-        <td>${esc(entry.description || "—")}</td>
-        <td><span class="pill ${statusCls}" style="text-transform:capitalize">${esc(entry.status)}</span></td>
-        <td class="no-print"></td>`;
+        <td data-label="Date">${esc(entry.date)}</td>
+        <td data-label="Periods">${esc(entry.periodsCovered)} / 7</td>
+        <td data-label="Reason">${esc(entry.reason)}</td>
+        <td data-label="Event">${esc(entry.description || "—")}</td>
+        <td data-label="Status"><span class="pill ${statusCls}" style="text-transform:capitalize">${esc(entry.status)}</span></td>
+        <td data-label="Actions" class="no-print"></td>`;
 
       const actionTd = tr.lastElementChild;
       const editBtn = document.createElement("button");
@@ -761,14 +798,14 @@
                 : "pill-neutral";
 
       tr.innerHTML = `
-        <td><strong>${esc(b.dateStr)}</strong></td>
-        <td>${esc(b.isWorking ? "Working" : b.reason)}</td>
-        <td>${b.regPresent}</td>
-        <td>${b.approvedOd}</td>
-        <td>${b.absent}</td>
-        <td>${b.isWorking ? `${b.marked} / 7` : "—"}</td>
-        <td><span class="pill ${pillCls}" style="text-transform:capitalize">${esc(b.status.replace("_", " "))}</span></td>
-        <td>${esc(note)}</td>`;
+        <td data-label="Date"><strong>${esc(b.dateStr)}</strong></td>
+        <td data-label="Day Type">${esc(b.isWorking ? "Working" : b.reason)}</td>
+        <td data-label="Present">${b.regPresent}</td>
+        <td data-label="Approved OD">${b.approvedOd}</td>
+        <td data-label="Absent">${b.absent}</td>
+        <td data-label="Marked / 7">${b.isWorking ? `${b.marked} / 7` : "—"}</td>
+        <td data-label="Status"><span class="pill ${pillCls}" style="text-transform:capitalize">${esc(b.status.replace("_", " "))}</span></td>
+        <td data-label="Notes">${esc(note)}</td>`;
 
       tr.addEventListener("click", () => openDayModal(b.dateStr));
       tbody.appendChild(tr);
@@ -865,36 +902,181 @@
 
   // Event Wiring
   function bindEvents() {
-    // Tabs
+    // Tabs + sliding pill indicator with squash & stretch
+    const tabIndicator = document.querySelector(".nav-tab-indicator");
+    function moveTabIndicator(targetBtn, animate = false) {
+      if (!tabIndicator || !targetBtn) return;
+      tabIndicator.style.width = `${targetBtn.offsetWidth}px`;
+      tabIndicator.style.setProperty("--pill-x", `${targetBtn.offsetLeft}px`);
+      tabIndicator.style.transform = `translateX(${targetBtn.offsetLeft}px)`;
+      if (animate) {
+        tabIndicator.classList.remove("is-squashing");
+        void tabIndicator.offsetWidth;
+        tabIndicator.classList.add("is-squashing");
+        window.setTimeout(() => tabIndicator.classList.remove("is-squashing"), 360);
+      }
+    }
+
+    const mobileDockIndicator = document.querySelector(".mobile-dock-indicator");
+    function moveMobileDockIndicator(targetBtn, animate = false) {
+      if (!mobileDockIndicator || !targetBtn) return;
+      if (!targetBtn.offsetWidth) return;
+      mobileDockIndicator.style.width = `${targetBtn.offsetWidth}px`;
+      mobileDockIndicator.style.setProperty("--dock-pill-x", `${targetBtn.offsetLeft}px`);
+      mobileDockIndicator.style.transform = `translateX(${targetBtn.offsetLeft}px)`;
+      if (animate) {
+        mobileDockIndicator.classList.remove("is-squashing");
+        void mobileDockIndicator.offsetWidth;
+        mobileDockIndicator.classList.add("is-squashing");
+        window.setTimeout(() => mobileDockIndicator.classList.remove("is-squashing"), 360);
+      }
+    }
+
+    const initialTab = document.querySelector('.nav-tab[aria-selected="true"]') || document.querySelector(".nav-tab.active");
+    const initialDock = document.querySelector(".mobile-dock-btn.active");
+    requestAnimationFrame(() => {
+      moveTabIndicator(initialTab, false);
+      moveMobileDockIndicator(initialDock, false);
+    });
+    window.addEventListener("resize", () => {
+      const cur = document.querySelector('.nav-tab[aria-selected="true"]') || document.querySelector(".nav-tab.active");
+      const curDock = document.querySelector(".mobile-dock-btn.active");
+      moveTabIndicator(cur, false);
+      moveMobileDockIndicator(curDock, false);
+    });
+
+    function switchTab(tabName, animatePill = true) {
+      activeTab = tabName;
+      let desktopBtn = null;
+      document.querySelectorAll(".nav-tab").forEach((t) => {
+        const isAct = t.dataset.tab === activeTab;
+        t.classList.toggle("active", isAct);
+        t.setAttribute("aria-selected", String(isAct));
+        if (isAct) desktopBtn = t;
+      });
+      document.querySelectorAll("[data-mobile-tab]").forEach((m) => {
+        m.classList.toggle("active", m.dataset.mobileTab === activeTab);
+      });
+
+      const dockMoreBtn = document.getElementById("mobile-dock-more");
+      let activeDockBtn = document.querySelector(`.mobile-bottom-nav [data-mobile-tab="${activeTab}"]`);
+      if (dockMoreBtn) {
+        const isSecondary = !activeDockBtn;
+        dockMoreBtn.classList.toggle("active", isSecondary);
+        if (isSecondary) activeDockBtn = dockMoreBtn;
+      }
+
+      if (desktopBtn) {
+        moveTabIndicator(desktopBtn, animatePill);
+        desktopBtn.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
+      if (activeDockBtn) {
+        moveMobileDockIndicator(activeDockBtn, animatePill);
+      }
+      document.querySelectorAll(".tab-panel").forEach((panel) => {
+        panel.classList.toggle("hidden", panel.id !== `tab-${activeTab}`);
+      });
+    }
+
     document.querySelectorAll(".nav-tab").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab, true));
+    });
+
+    // Mobile drawer + bottom dock
+    const mobileMenuBtn = document.getElementById("mobile-menu-btn");
+    const mobileDrawer = document.getElementById("mobile-drawer");
+    const mobileBackdrop = document.getElementById("mobile-drawer-backdrop");
+    const mobileDrawerClose = document.getElementById("mobile-drawer-close");
+    const mobileDockMore = document.getElementById("mobile-dock-more");
+    const mobileSyncStatus = document.getElementById("mobile-sync-status");
+
+    function openMobileDrawer() {
+      if (!mobileDrawer || !mobileBackdrop) return;
+      if (mobileSyncStatus) {
+        const mainSync = document.getElementById("sync-status");
+        mobileSyncStatus.textContent = mainSync ? mainSync.textContent : "Synced";
+      }
+      mobileDrawer.classList.remove("hidden");
+      mobileBackdrop.classList.remove("hidden");
+      requestAnimationFrame(() => {
+        mobileDrawer.classList.add("is-open");
+        mobileBackdrop.classList.add("is-open");
+      });
+      mobileDrawer.setAttribute("aria-hidden", "false");
+      if (mobileMenuBtn) mobileMenuBtn.setAttribute("aria-expanded", "true");
+    }
+
+    function closeMobileDrawer() {
+      if (!mobileDrawer || !mobileBackdrop) return;
+      mobileDrawer.classList.remove("is-open");
+      mobileBackdrop.classList.remove("is-open");
+      mobileDrawer.setAttribute("aria-hidden", "true");
+      if (mobileMenuBtn) mobileMenuBtn.setAttribute("aria-expanded", "false");
+      window.setTimeout(() => {
+        if (!mobileDrawer.classList.contains("is-open")) {
+          mobileDrawer.classList.add("hidden");
+          mobileBackdrop.classList.add("hidden");
+        }
+      }, 280);
+    }
+
+    if (mobileMenuBtn) {
+      mobileMenuBtn.addEventListener("click", () => {
+        if (mobileDrawer && mobileDrawer.classList.contains("is-open")) {
+          closeMobileDrawer();
+        } else {
+          openMobileDrawer();
+        }
+      });
+    }
+    if (mobileDockMore) mobileDockMore.addEventListener("click", openMobileDrawer);
+    if (mobileDrawerClose) mobileDrawerClose.addEventListener("click", closeMobileDrawer);
+    if (mobileBackdrop) mobileBackdrop.addEventListener("click", closeMobileDrawer);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && mobileDrawer && mobileDrawer.classList.contains("is-open")) {
+        closeMobileDrawer();
+      }
+    });
+
+    document.querySelectorAll("[data-mobile-tab]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        activeTab = btn.dataset.tab;
-        document.querySelectorAll(".nav-tab").forEach((t) => {
-          const isAct = t.dataset.tab === activeTab;
-          t.classList.toggle("active", isAct);
-          t.setAttribute("aria-selected", String(isAct));
-        });
-        document.querySelectorAll(".tab-panel").forEach((panel) => {
-          panel.classList.toggle("hidden", panel.id !== `tab-${activeTab}`);
-        });
+        switchTab(btn.dataset.mobileTab, true);
+        closeMobileDrawer();
       });
     });
+
+    const mobileResetBtn = document.getElementById("mobile-reset-btn");
+    const mobileSignoutBtn = document.getElementById("mobile-signout-btn");
+    if (mobileResetBtn) {
+      mobileResetBtn.addEventListener("click", () => {
+        closeMobileDrawer();
+        document.getElementById("reset-attendance-btn").click();
+      });
+    }
+    if (mobileSignoutBtn) {
+      mobileSignoutBtn.addEventListener("click", () => {
+        closeMobileDrawer();
+        document.getElementById("signout-btn").click();
+      });
+    }
 
     // Sign out
     document.getElementById("signout-btn").addEventListener("click", () => {
       localStorage.removeItem(SESSION_KEY);
+      sessionStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(KEEP_SIGNED_IN_KEY);
       window.location.replace("index.html");
     });
 
     // Reset all attendance data (requires typing RESET)
-    const resetBackdrop = document.getElementById("reset-modal-backdrop");
+    const resetDialog = document.getElementById("reset-modal");
     const resetInput = document.getElementById("reset-confirm-input");
     const resetOkBtn = document.getElementById("reset-modal-ok");
 
     document.getElementById("reset-attendance-btn").addEventListener("click", () => {
       resetInput.value = "";
       resetOkBtn.disabled = true;
-      resetBackdrop.classList.remove("hidden");
+      resetDialog.showModal();
       resetInput.focus();
     });
 
@@ -903,14 +1085,14 @@
     });
 
     document.getElementById("reset-modal-cancel").addEventListener("click", () => {
-      resetBackdrop.classList.add("hidden");
+      resetDialog.close();
     });
 
     resetOkBtn.addEventListener("click", () => {
       if (resetInput.value.trim() !== "RESET") return;
       state.dailyAttendance = {};
       state.odEntries = [];
-      resetBackdrop.classList.add("hidden");
+      resetDialog.close();
       persistAndRender();
       showNotice("All attendance data has been reset.");
     });
@@ -984,7 +1166,7 @@
 
     // Day modal controls
     document.getElementById("day-modal-close").addEventListener("click", () => {
-      document.getElementById("day-modal-backdrop").classList.add("hidden");
+      document.getElementById("day-modal").close();
     });
     document.getElementById("day-all-present").addEventListener("click", () => {
       modalPeriods = Array(7).fill("present");
@@ -1007,7 +1189,7 @@
       } else {
         delete state.dailyAttendance[modalDate];
       }
-      document.getElementById("day-modal-backdrop").classList.add("hidden");
+      document.getElementById("day-modal").close();
       persistAndRender();
     });
 
