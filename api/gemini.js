@@ -1,14 +1,33 @@
 // Vercel Serverless Proxy for Gemini API (uses process.env.GEMINI_API_KEY)
-export default async function handler(req, res) {
+module.exports = async function handler(req, res) {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+
+  if (req.method === "OPTIONS") {
+    return res.status(200).end();
+  }
   if (req.method !== "POST") {
-    return res.status(405).json({ error: { message: "Method not allowed" } });
+    return res.status(405).json({ error: { message: "Method not allowed. Use POST." } });
   }
 
   const apiKey = (process.env.GEMINI_API_KEY || "").trim();
   if (!apiKey) {
     return res.status(401).json({
-      error: { message: "GEMINI_API_KEY is not configured on the server. Add your key in Admin settings or Vercel Environment Variables." },
+      error: {
+        message:
+          "GEMINI_API_KEY is not configured on Vercel. Paste your key in the Admin 'Gemini API key' box above or set GEMINI_API_KEY in Vercel Environment Variables.",
+      },
     });
+  }
+
+  let payload = req.body;
+  if (typeof payload === "string") {
+    try {
+      payload = JSON.parse(payload);
+    } catch {
+      return res.status(400).json({ error: { message: "Invalid JSON body." } });
+    }
   }
 
   const models = ["gemini-3.8-flash", "gemini-2.5-flash"];
@@ -27,7 +46,7 @@ export default async function handler(req, res) {
         const upstream = await fetch(attempt.url, {
           method: "POST",
           headers: attempt.headers,
-          body: JSON.stringify(req.body),
+          body: JSON.stringify(payload),
         });
         const data = await upstream.json().catch(() => ({}));
         if (upstream.ok) {
@@ -44,4 +63,4 @@ export default async function handler(req, res) {
   }
 
   return res.status(lastStatus).json(lastData);
-}
+};

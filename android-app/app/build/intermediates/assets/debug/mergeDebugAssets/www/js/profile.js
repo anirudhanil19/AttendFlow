@@ -68,33 +68,81 @@ window.bindProfileSettings = function (student, state, save, mobile) {
     applyAppearance();
   });
 
+  function getInitials(name) {
+    const parts = String(name || "ST").trim().toUpperCase().split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).slice(0, 2);
+    return (parts[0] || "ST").slice(0, 2).padEnd(2, "S");
+  }
+
+  function initialsHexColor(initials) {
+    const a = initials.charCodeAt(0) || 65;
+    const b = initials.charCodeAt(1) || 66;
+    const r = 48 + ((a * 53 + b * 17) % 156);
+    const g = 48 + ((b * 61 + a * 23) % 156);
+    const bl = 48 + (((a + b) * 43 + a * 7) % 156);
+    return `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${bl.toString(16).padStart(2, "0")}`;
+  }
+
+  function contrastInk(hex) {
+    const rgb = hex.slice(1).match(/../g).map((h) => parseInt(h, 16) / 255)
+      .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722 > 0.26 ? "#101014" : "#ffffff";
+  }
+
+  const initials = getInitials(student.name);
+  const avatarBg = initialsHexColor(initials);
+  const avatarInk = contrastInk(avatarBg);
+
   byId("profile-name").textContent = student.name;
   byId("profile-roll").textContent = "Roll No: " + student.rollNo;
   function showPhoto(url) {
     const preview = byId("profile-preview");
     trigger.querySelector("img")?.remove();
-    preview.textContent = student.name.trim().slice(0, 1).toUpperCase();
+    trigger.querySelector(".avatar-initials")?.remove();
+    preview.textContent = initials;
+    preview.style.background = avatarBg;
+    preview.style.color = avatarInk;
     byId("remove-photo").hidden = !url;
-    if (!url) return;
+    if (!url) {
+      const badge = document.createElement("span");
+      badge.className = "avatar-initials";
+      badge.textContent = initials;
+      badge.style.background = avatarBg;
+      badge.style.color = avatarInk;
+      trigger.append(badge);
+      return;
+    }
+    preview.style.background = "";
+    preview.style.color = "";
     const img = new Image();
     img.alt = "";
     img.src = url;
     preview.replaceChildren(img);
     trigger.append(img.cloneNode());
   }
-  showPhoto(null);
-  try {
-    const saved = localStorage.getItem(photoKey);
-    if (saved?.startsWith("data:image/jpeg;base64,")) showPhoto(saved);
-  } catch { /* Device storage unavailable. */ }
+  let initialAvatar = typeof prefs.avatar === "string" && prefs.avatar.startsWith("data:image/") ? prefs.avatar : null;
+  if (!initialAvatar) {
+    try {
+      const saved = localStorage.getItem(photoKey);
+      if (saved?.startsWith("data:image/")) {
+        initialAvatar = saved;
+        prefs.avatar = saved;
+        save();
+      }
+    } catch { /* Device storage unavailable. */ }
+  } else {
+    try { localStorage.setItem(photoKey, initialAvatar); } catch { /* ignore */ }
+  }
+  showPhoto(initialAvatar);
+
   const fileInput = byId("profile-file");
   byId("choose-photo").onclick = () => fileInput.click();
   byId("remove-photo").onclick = () => {
-    try {
-      localStorage.removeItem(photoKey);
-      showPhoto(null);
-      message.textContent = "Photo removed.";
-    } catch { message.textContent = "Could not remove the saved photo."; }
+    try { localStorage.removeItem(photoKey); } catch { /* ignore */ }
+    delete prefs.avatar;
+    save();
+    showPhoto(null);
+    message.textContent = "Photo removed and synced.";
   };
   fileInput.onchange = async () => {
     const file = fileInput.files[0];
@@ -108,13 +156,15 @@ window.bindProfileSettings = function (student, state, save, mobile) {
       const bitmap = await createImageBitmap(file);
       const side = Math.min(bitmap.width, bitmap.height);
       const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 256;
-      canvas.getContext("2d").drawImage(bitmap, (bitmap.width-side)/2, (bitmap.height-side)/2, side, side, 0, 0, 256, 256);
+      canvas.width = canvas.height = 192;
+      canvas.getContext("2d").drawImage(bitmap, (bitmap.width-side)/2, (bitmap.height-side)/2, side, side, 0, 0, 192, 192);
       bitmap.close();
-      const url = canvas.toDataURL("image/jpeg", .88);
-      localStorage.setItem(photoKey, url);
+      const url = canvas.toDataURL("image/jpeg", .8);
+      try { localStorage.setItem(photoKey, url); } catch { /* ignore */ }
+      prefs.avatar = url;
+      save();
       showPhoto(url);
-      message.textContent = "Photo saved on this device.";
+      message.textContent = "Photo saved and synced to cloud.";
     } catch { message.textContent = "Could not save this photo. Try a smaller JPG."; }
   };
 

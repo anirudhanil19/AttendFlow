@@ -116,6 +116,15 @@
         if (!error) {
           if (data && data.schedule) {
             const normalized = { ...data, schedule: normalizeSchedule(data.schedule) };
+            // Prefer whichever source (timetables RPC vs globalSettings.timetables) is newer
+            if (
+              fallbackMatch &&
+              String(fallbackMatch.effectiveDate || "") >= String(normalized.effectiveDate || "") &&
+              String(fallbackMatch.createdAt || "") > String(normalized.createdAt || "")
+            ) {
+              setCachedTimetable(fallbackMatch);
+              return fallbackMatch;
+            }
             setCachedTimetable(normalized);
             return normalized;
           }

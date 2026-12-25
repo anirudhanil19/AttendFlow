@@ -126,6 +126,11 @@
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        if (res.status === 405 || res.status === 404) {
+          throw new Error(
+            "Paste your Gemini API key in the 'Gemini API key' box above and click Save key (static/local servers do not run /api/gemini)."
+          );
+        }
         throw new Error(data?.error?.message || `Gemini proxy HTTP ${res.status}`);
       }
       return extractJson(data);

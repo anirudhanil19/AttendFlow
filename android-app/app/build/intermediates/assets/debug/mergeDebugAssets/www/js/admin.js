@@ -500,17 +500,19 @@
           }
           if (auth.status !== "ok") return;
         }
-        const { error } = await window.supabaseClient.rpc("delete_timetable", {
-          p_admin_username: adminSession.username,
-          p_id: id,
-          p_admin_token: adminSession.token,
-        });
-        if (error) {
-          showError(error.message);
-          return;
-        }
-        showNotice("Timetable removed.");
-        await loadPublishedTimetables();
+          const { error } = await window.supabaseClient.rpc("delete_timetable", {
+            p_admin_username: adminSession.username,
+            p_id: id,
+            p_admin_token: adminSession.token,
+          });
+          if (error) {
+            showError(error.message);
+            return;
+          }
+          globalSettings.timetables = (globalSettings.timetables || []).filter((t) => t.id !== id);
+          await Store.saveGlobalSettings(adminSession.username, globalSettings);
+          showNotice("Timetable removed.");
+          await loadPublishedTimetables();
       });
     });
   }
@@ -822,6 +824,9 @@
 
     if (geminiKeyInput && AI) {
       geminiKeyInput.value = AI.getApiKey();
+      geminiKeyInput.addEventListener("change", () => {
+        if (geminiKeyInput.value.trim()) AI.setApiKey(geminiKeyInput.value);
+      });
     }
     if (geminiKeySave && geminiKeyInput && AI) {
       geminiKeySave.addEventListener("click", () => {
@@ -970,8 +975,24 @@
             return;
           }
 
+          const syncGlobalTimetable = async (createdRow) => {
+            const existing = Array.isArray(globalSettings.timetables) ? globalSettings.timetables : [];
+            const filtered = existing.filter((t) => t.effectiveDate !== effDate);
+            filtered.unshift(createdRow || {
+              id: `tt-${Date.now()}`,
+              effectiveDate: effDate,
+              title,
+              sourceFile: draftSourceFile || null,
+              schedule: cleanSchedule,
+              publishedBy: adminSession.username,
+              createdAt: new Date().toISOString(),
+            });
+            globalSettings.timetables = filtered;
+            return Store.saveGlobalSettings(adminSession.username, globalSettings);
+          };
+
           if (auth.status === "ok") {
-            const { error } = await window.supabaseClient.rpc("publish_timetable", {
+            const { data: pubData, error } = await window.supabaseClient.rpc("publish_timetable", {
               p_admin_username: adminSession.username,
               p_effective_date: effDate,
               p_title: title,
@@ -980,7 +1001,8 @@
               p_admin_token: auth.token,
             });
             if (!error) {
-              showNotice(`Timetable "${title}" published (effective ${effDate}).`);
+              await syncGlobalTimetable(pubData);
+              showNotice(`Timetable "${title}" published across all app & website versions (effective ${effDate}).`);
               await loadPublishedTimetables();
               return;
             }
@@ -991,24 +1013,12 @@
           }
 
           // Fallback if supabase/timetable-admin.sql RPCs aren't created yet: sync via global academic settings
-          const existing = Array.isArray(globalSettings.timetables) ? globalSettings.timetables : [];
-          const filtered = existing.filter((t) => t.effectiveDate !== effDate);
-          filtered.unshift({
-            id: `tt-${Date.now()}`,
-            effectiveDate: effDate,
-            title,
-            sourceFile: draftSourceFile || null,
-            schedule: cleanSchedule,
-            publishedBy: adminSession.username,
-            createdAt: new Date().toISOString(),
-          });
-          globalSettings.timetables = filtered;
-          const ok = await Store.saveGlobalSettings(adminSession.username, globalSettings);
+          const ok = await syncGlobalTimetable(null);
           if (!ok) {
             showError("Failed to publish timetable to Supabase.");
             return;
           }
-          showNotice(`Timetable "${title}" published (effective ${effDate}).`);
+          showNotice(`Timetable "${title}" published across all app & website versions (effective ${effDate}).`);
           await loadPublishedTimetables();
         } catch {
           showError("Failed to publish timetable.");
