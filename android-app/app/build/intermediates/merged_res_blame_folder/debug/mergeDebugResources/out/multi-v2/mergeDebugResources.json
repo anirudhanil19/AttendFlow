@@ -26,17 +26,17 @@
                         "startLines": "2",
                         "startColumns": "4",
                         "startOffsets": "55",
-                        "endLines": "6",
+                        "endLines": "7",
                         "endColumns": "12",
-                        "endOffsets": "369"
+                        "endOffsets": "460"
                     },
                     "to": {
                         "startLines": "4",
                         "startColumns": "4",
                         "startOffsets": "160",
-                        "endLines": "8",
+                        "endLines": "9",
                         "endColumns": "12",
-                        "endOffsets": "474"
+                        "endOffsets": "565"
                     }
                 }
             ]

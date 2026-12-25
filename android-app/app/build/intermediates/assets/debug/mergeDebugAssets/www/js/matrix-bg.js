@@ -27,7 +27,7 @@
   window.addEventListener("resize", resize);
 
   if (prefersReduced) {
-    ctx.fillStyle = "rgba(57, 255, 20, 0.25)";
+    ctx.fillStyle = "rgba(32, 194, 14, 0.25)";
     ctx.font = `${fontSize}px monospace`;
     for (let i = 0; i < columns; i++) {
       const ch = chars[Math.floor(Math.random() * chars.length)];
@@ -51,7 +51,7 @@
     for (let i = 0; i < columns; i++) {
       const ch = chars[Math.floor(Math.random() * chars.length)];
       const isHead = Math.random() > 0.96;
-      ctx.fillStyle = isHead ? "#d9ffd9" : "#39ff14";
+      ctx.fillStyle = isHead ? "#b6ffb0" : "#20C20E";
       ctx.fillText(ch, i * fontSize, drops[i] * fontSize);
 
       if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {

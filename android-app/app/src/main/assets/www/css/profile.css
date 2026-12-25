@@ -126,7 +126,17 @@ body:has(#profile-settings[open]) { overflow: hidden; }
 }
 :root.custom-accent .student-dashboard :is(.holiday-heading-row svg,#holiday-reason) { color: var(--accent-hover); }
 :root.custom-accent .student-dashboard #holiday-reason { background: var(--accent-soft); }
-:root.custom-accent body.student-dashboard { background-image: radial-gradient(ellipse at top left,var(--accent-soft),transparent 55%); }
+:root.custom-accent body.student-dashboard {
+  background-color: var(--bg);
+  background-image: radial-gradient(ellipse 95% 48% at 50% 0%, var(--accent-soft), transparent 68%);
+  background-attachment: fixed;
+}
+:root.custom-accent .student-dashboard .topbar {
+  background: transparent;
+  border-bottom: 0;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
 :root.low-motion *, :root.low-motion *::before, :root.low-motion *::after {
   animation: none !important;
   transition: none !important;

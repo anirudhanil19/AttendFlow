@@ -50,6 +50,7 @@
   }
 
   function showError(msg) {
+    if (window.AttendFlowHaptics) window.AttendFlowHaptics.error();
     errorBox.textContent = msg;
     errorBox.classList.remove("hidden");
     successBox.classList.add("hidden");
@@ -171,6 +172,9 @@
 
   if (keepSignedInInput) {
     keepSignedInInput.checked = false;
+    keepSignedInInput.addEventListener("change", () => {
+      if (window.AttendFlowHaptics) window.AttendFlowHaptics.selection();
+    });
   }
 
   if (!window.isSupabaseConfigured()) {
@@ -259,6 +263,7 @@
       }
 
       if (adminSession) {
+        if (window.AttendFlowHaptics) window.AttendFlowHaptics.success();
         persistSession(ADMIN_SESSION_KEY, adminSession, keepSignedIn);
         sessionStorage.setItem("ghost_admin_intro", "1");
         window.location.replace("admin.html");
@@ -282,6 +287,7 @@
         return;
       }
 
+      if (window.AttendFlowHaptics) window.AttendFlowHaptics.success();
       sessionStorage.removeItem("ghost_admin_intro");
       persistSession(
         SESSION_KEY,

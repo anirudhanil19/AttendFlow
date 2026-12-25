@@ -5,6 +5,7 @@
   const Store = window.TrackerStore;
   const PdfParser = window.PdfCalendarParser;
   const TT = window.TimetableManager;
+  const AI = window.GeminiAdminAI;
 
   let adminSession = null;
   let globalSettings = null;
@@ -18,6 +19,8 @@
   let draftSchedule = TT ? TT.emptySchedule() : {};
   let draftSourceFile = "";
   let publishedTimetables = [];
+  const ttChatHistory = [];
+  const calChatHistory = [];
 
   function esc(str) {
     return String(str ?? "")
@@ -71,6 +74,67 @@
     } catch {
       return null;
     }
+  }
+
+  function updateStoredAdminSession(updated) {
+    adminSession = updated;
+    const serialized = JSON.stringify(updated);
+    try {
+      if (localStorage.getItem(KEEP_SIGNED_IN_KEY) === "1" || localStorage.getItem(ADMIN_SESSION_KEY)) {
+        localStorage.setItem(ADMIN_SESSION_KEY, serialized);
+      } else {
+        sessionStorage.setItem(ADMIN_SESSION_KEY, serialized);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  function isRpcMissingError(error) {
+    const msg = String((error && error.message) || "").toLowerCase();
+    return msg.includes("could not find the function") || msg.includes("404") || (error && error.code === "PGRST202");
+  }
+
+  async function ensureAdminToken() {
+    if (adminSession && adminSession.token) return { status: "ok", token: adminSession.token };
+    if (!window.supabaseClient) return { status: "offline" };
+
+    const password = window.prompt(
+      `Enter admin password for "${adminSession.username}" to authorize this server action:`
+    );
+    if (password === null) return { status: "cancelled" };
+
+    const { data, error } = await window.supabaseClient.rpc("create_admin_session", {
+      p_username: adminSession.username,
+      p_password: password.trim(),
+    });
+
+    if (error) {
+      if (isRpcMissingError(error)) {
+        // Verify legacy admin credentials before falling back
+        const { data: adminName, error: verifyErr } = await window.supabaseClient.rpc("verify_admin_login", {
+          p_username: adminSession.username,
+          p_password: password.trim(),
+        });
+        if (!verifyErr && adminName) return { status: "fallback" };
+        showError("Invalid admin password.");
+        return { status: "denied" };
+      }
+      showError(error.message);
+      return { status: "denied" };
+    }
+
+    if (!data || !data.token) {
+      showError("Invalid admin password.");
+      return { status: "denied" };
+    }
+
+    updateStoredAdminSession({
+      username: data.username || adminSession.username,
+      name: data.name || adminSession.name,
+      token: data.token,
+    });
+    return { status: "ok", token: data.token };
   }
 
   function defaultGlobalSettings() {
@@ -329,12 +393,15 @@
         const newStatus = btn.dataset.setStatus;
         const targetDate = studentSelectedDates.get(s.rollNo) || Calc.toDateStr(new Date());
         clearError();
-        if (!adminSession.token) {
-          showError("Admin session token missing. Sign out and sign in again after applying supabase/timetable-admin.sql.");
-          return;
-        }
         btn.disabled = true;
         try {
+          const auth = await ensureAdminToken();
+          if (auth.status !== "ok") {
+            if (auth.status === "fallback") {
+              showError("Apply supabase/timetable-admin.sql in Supabase SQL Editor to enable admin period editing.");
+            }
+            return;
+          }
           const { data: updatedState, error } = await window.supabaseClient.rpc(
             "admin_update_student_period",
             {
@@ -344,7 +411,7 @@
               p_period_index: periodIdx,
               p_status: newStatus,
               p_note: null,
-              p_admin_token: adminSession.token,
+              p_admin_token: auth.token,
             }
           );
           if (error) {
@@ -422,13 +489,20 @@
     listEl.querySelectorAll("[data-tt-del]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         clearError();
+        const id = btn.dataset.ttDel;
         if (!adminSession.token) {
-          showError("Admin session token missing. Sign out and sign in again.");
-          return;
+          const auth = await ensureAdminToken();
+          if (auth.status === "fallback") {
+            globalSettings.timetables = (globalSettings.timetables || []).filter((t) => t.id !== id);
+            await saveAndRecalculate("Timetable removed.");
+            await loadPublishedTimetables();
+            return;
+          }
+          if (auth.status !== "ok") return;
         }
         const { error } = await window.supabaseClient.rpc("delete_timetable", {
           p_admin_username: adminSession.username,
-          p_id: btn.dataset.ttDel,
+          p_id: id,
           p_admin_token: adminSession.token,
         });
         if (error) {
@@ -442,29 +516,32 @@
   }
 
   async function loadPublishedTimetables() {
-    if (!adminSession || !adminSession.token || !window.supabaseClient) {
-      renderPublishedTimetables();
-      return;
-    }
-    try {
-      const { data, error } = await window.supabaseClient.rpc("list_timetables", {
-        p_admin_username: adminSession.username,
-        p_admin_token: adminSession.token,
-      });
-      if (!error && Array.isArray(data)) {
-        publishedTimetables = data;
-        renderPublishedTimetables();
+    if (adminSession && adminSession.token && window.supabaseClient) {
+      try {
+        const { data, error } = await window.supabaseClient.rpc("list_timetables", {
+          p_admin_username: adminSession.username,
+          p_admin_token: adminSession.token,
+        });
+        if (!error && Array.isArray(data)) {
+          publishedTimetables = data;
+          renderPublishedTimetables();
+          return;
+        }
+      } catch {
+        // RPC may not be installed yet
       }
-    } catch {
-      // RPC may not be installed yet
     }
+    if (globalSettings && Array.isArray(globalSettings.timetables)) {
+      publishedTimetables = globalSettings.timetables.slice();
+    }
+    renderPublishedTimetables();
   }
 
   async function loadAuditLogs() {
     const listEl = document.getElementById("audit-log-list");
     if (!listEl) return;
     if (!adminSession || !adminSession.token) {
-      listEl.innerHTML = '<p style="color:var(--text-muted); font-size:0.86rem;">Apply supabase/timetable-admin.sql and sign in again to view server-side audit logs.</p>';
+      listEl.innerHTML = '<p style="color:var(--text-muted); font-size:0.86rem;">Apply <code>supabase/timetable-admin.sql</code> in Supabase SQL Editor and click <strong>Refresh log</strong> to view server-side audit logs.</p>';
       return;
     }
     try {
@@ -735,6 +812,35 @@
     const ttFileInput = document.getElementById("admin-tt-input");
     const ttUploadBtn = document.getElementById("admin-tt-upload-btn");
     const ttWarnEl = document.getElementById("tt-parse-warnings");
+    const ttInstEl = document.getElementById("tt-ai-instructions");
+    const ttChatMsgs = document.getElementById("tt-chat-messages");
+    const ttChatSend = document.getElementById("tt-chat-send");
+    const geminiKeyInput = document.getElementById("admin-gemini-key");
+    const geminiKeySave = document.getElementById("admin-gemini-save");
+    let standingTtInstructions = "";
+    let standingCalInstructions = "";
+
+    if (geminiKeyInput && AI) {
+      geminiKeyInput.value = AI.getApiKey();
+    }
+    if (geminiKeySave && geminiKeyInput && AI) {
+      geminiKeySave.addEventListener("click", () => {
+        AI.setApiKey(geminiKeyInput.value);
+        showNotice(geminiKeyInput.value.trim() ? "Gemini API key saved on this browser." : "Cleared custom Gemini API key.");
+      });
+    }
+
+    function appendChatMsg(box, history, role, text) {
+      if (role !== "pending") history.push({ role, text });
+      if (!box) return null;
+      const div = document.createElement("div");
+      div.className = `ai-msg ${role === "user" ? "is-user" : "is-ai"}`;
+      div.textContent = text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+      return div;
+    }
+
     if (ttUploadBtn && ttFileInput) {
       ttUploadBtn.addEventListener("click", () => ttFileInput.click());
       ttFileInput.addEventListener("change", async (e) => {
@@ -743,8 +849,38 @@
         clearError();
         if (ttWarnEl) ttWarnEl.classList.add("hidden");
         ttUploadBtn.disabled = true;
-        document.getElementById("tt-upload-status").textContent = `Analysing ${file.name}...`;
+        const boxText = ttInstEl ? ttInstEl.value.trim() : "";
+        const instructions = [standingTtInstructions, boxText].filter(Boolean).join("\n");
+        document.getElementById("tt-upload-status").textContent =
+          AI && AI.hasApiKey() ? `Analysing ${file.name} with Gemini AI...` : `Analysing ${file.name}...`;
         try {
+          if (AI && AI.hasApiKey()) {
+            try {
+              const aiRes = await AI.convertTimetableFile(file, instructions, draftSchedule);
+              draftSchedule = aiRes.schedule;
+              draftSourceFile = aiRes.sourceFile;
+              if (aiRes.title && !document.getElementById("tt-title-input").value.trim()) {
+                document.getElementById("tt-title-input").value = aiRes.title;
+              }
+              renderTimetableEditor();
+              document.getElementById("tt-upload-status").textContent =
+                `Gemini AI extracted ${file.name}. Review & edit below or send follow-up instructions.`;
+              appendChatMsg(
+                ttChatMsgs,
+                ttChatHistory,
+                "model",
+                aiRes.note || `Converted ${file.name} into the Mon–Fri timetable grid.`
+              );
+              showNotice("Timetable converted with Gemini AI.");
+              return;
+            } catch (aiErr) {
+              if (ttWarnEl) {
+                ttWarnEl.textContent = `Gemini AI fallback (${aiErr.message}). Used local parser instead.`;
+                ttWarnEl.classList.remove("hidden");
+              }
+            }
+          }
+
           const parsed = await TT.parseFile(file);
           draftSchedule = parsed.schedule;
           draftSourceFile = parsed.sourceFile;
@@ -762,6 +898,47 @@
         } finally {
           ttUploadBtn.disabled = false;
           ttFileInput.value = "";
+        }
+      });
+    }
+
+    async function sendTimetableChat() {
+      const msg = ttInstEl ? ttInstEl.value.trim() : "";
+      if (!msg) return;
+      if (!AI || !AI.hasApiKey()) {
+        showError("Enter a Gemini API key first.");
+        return;
+      }
+      clearError();
+      standingTtInstructions = msg;
+      appendChatMsg(ttChatMsgs, ttChatHistory, "user", msg);
+      ttInstEl.value = "";
+      ttChatSend.disabled = true;
+      const pendingBubble = appendChatMsg(ttChatMsgs, ttChatHistory, "pending", "Thinking...");
+      try {
+        const res = await AI.chatEditTimetable(msg, standingTtInstructions, draftSchedule, ttChatHistory);
+        if (pendingBubble) pendingBubble.remove();
+        if (res.schedule) {
+          draftSchedule = res.schedule;
+          renderTimetableEditor();
+        }
+        appendChatMsg(ttChatMsgs, ttChatHistory, "model", res.reply);
+        showNotice("Timetable updated below. Click Publish timetable when ready.");
+      } catch (err) {
+        if (pendingBubble) pendingBubble.remove();
+        appendChatMsg(ttChatMsgs, ttChatHistory, "model", `Error: ${err.message}`);
+        showError(err.message || "Gemini chat request failed.");
+      } finally {
+        ttChatSend.disabled = false;
+      }
+    }
+
+    if (ttChatSend) ttChatSend.addEventListener("click", sendTimetableChat);
+    if (ttInstEl) {
+      ttInstEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          sendTimetableChat();
         }
       });
     }
@@ -785,22 +962,50 @@
           showError("Select an effective date before publishing.");
           return;
         }
-        if (!adminSession.token) {
-          showError("Admin session token missing. Apply supabase/timetable-admin.sql and sign in again.");
-          return;
-        }
         ttPublishBtn.disabled = true;
         try {
-          const { error } = await window.supabaseClient.rpc("publish_timetable", {
-            p_admin_username: adminSession.username,
-            p_effective_date: effDate,
-            p_title: title,
-            p_source_file: draftSourceFile || null,
-            p_schedule: TT.normalizeSchedule(draftSchedule),
-            p_admin_token: adminSession.token,
+          const cleanSchedule = TT.normalizeSchedule(draftSchedule);
+          const auth = await ensureAdminToken();
+          if (auth.status === "cancelled" || auth.status === "denied" || auth.status === "offline") {
+            return;
+          }
+
+          if (auth.status === "ok") {
+            const { error } = await window.supabaseClient.rpc("publish_timetable", {
+              p_admin_username: adminSession.username,
+              p_effective_date: effDate,
+              p_title: title,
+              p_source_file: draftSourceFile || null,
+              p_schedule: cleanSchedule,
+              p_admin_token: auth.token,
+            });
+            if (!error) {
+              showNotice(`Timetable "${title}" published (effective ${effDate}).`);
+              await loadPublishedTimetables();
+              return;
+            }
+            if (!isRpcMissingError(error)) {
+              showError(error.message);
+              return;
+            }
+          }
+
+          // Fallback if supabase/timetable-admin.sql RPCs aren't created yet: sync via global academic settings
+          const existing = Array.isArray(globalSettings.timetables) ? globalSettings.timetables : [];
+          const filtered = existing.filter((t) => t.effectiveDate !== effDate);
+          filtered.unshift({
+            id: `tt-${Date.now()}`,
+            effectiveDate: effDate,
+            title,
+            sourceFile: draftSourceFile || null,
+            schedule: cleanSchedule,
+            publishedBy: adminSession.username,
+            createdAt: new Date().toISOString(),
           });
-          if (error) {
-            showError(error.message);
+          globalSettings.timetables = filtered;
+          const ok = await Store.saveGlobalSettings(adminSession.username, globalSettings);
+          if (!ok) {
+            showError("Failed to publish timetable to Supabase.");
             return;
           }
           showNotice(`Timetable "${title}" published (effective ${effDate}).`);
@@ -814,7 +1019,12 @@
     }
 
     const auditRefreshBtn = document.getElementById("audit-refresh-btn");
-    if (auditRefreshBtn) auditRefreshBtn.addEventListener("click", loadAuditLogs);
+    if (auditRefreshBtn) {
+      auditRefreshBtn.addEventListener("click", async () => {
+        if (!adminSession.token) await ensureAdminToken();
+        await loadAuditLogs();
+      });
+    }
 
     document.getElementById("admin-signout-btn").addEventListener("click", () => {
       localStorage.removeItem(ADMIN_SESSION_KEY);
@@ -883,14 +1093,69 @@
       await saveAndRecalculate(`Override applied for ${d}.`);
     });
 
-    // Admin PDF Upload
+    // Admin PDF/Image Academic Planner Upload (Gemini AI + Local Fallback)
     const pdfInput = document.getElementById("admin-pdf-input");
-    document.getElementById("admin-pdf-btn").addEventListener("click", () => pdfInput.click());
+    const pdfBtn = document.getElementById("admin-pdf-btn");
+    const calInstEl = document.getElementById("cal-ai-instructions");
+    const calChatMsgs = document.getElementById("cal-chat-messages");
+    const calChatSend = document.getElementById("cal-chat-send");
+
+    function applyPlannerUpdates(data) {
+      if (!data || typeof data !== "object") return;
+      if (data.semester && data.semester.startDate && data.semester.endDate) {
+        globalSettings.semester = {
+          startDate: data.semester.startDate,
+          endDate: data.semester.endDate,
+        };
+      }
+      if (data.extractedHolidays && typeof data.extractedHolidays === "object") {
+        globalSettings.extractedHolidays = {
+          ...(globalSettings.extractedHolidays || {}),
+          ...data.extractedHolidays,
+        };
+      }
+      if (data.calendarOverrides && typeof data.calendarOverrides === "object") {
+        globalSettings.calendarOverrides = {
+          ...(globalSettings.calendarOverrides || {}),
+          ...data.calendarOverrides,
+        };
+      }
+      if (data.calendarActivities && typeof data.calendarActivities === "object") {
+        globalSettings.calendarActivities = {
+          ...(globalSettings.calendarActivities || {}),
+          ...data.calendarActivities,
+        };
+      }
+    }
+
+    pdfBtn.addEventListener("click", () => pdfInput.click());
     pdfInput.addEventListener("change", async (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
       clearError();
+      pdfBtn.disabled = true;
+      const boxText = calInstEl ? calInstEl.value.trim() : "";
+      const instructions = [standingCalInstructions, boxText].filter(Boolean).join("\n");
+      document.getElementById("admin-cal-status").textContent =
+        AI && AI.hasApiKey() ? `Analysing ${file.name} with Gemini AI...` : `Analysing ${file.name}...`;
       try {
+        if (AI && AI.hasApiKey()) {
+          try {
+            const aiData = await AI.convertPlannerFile(file, instructions, globalSettings);
+            applyPlannerUpdates(aiData);
+            globalSettings.calendarMeta = {
+              fileName: file.name,
+              uploadedAt: new Date().toISOString(),
+              totalDatesFound: Object.keys(aiData.extractedHolidays || {}).length,
+            };
+            appendChatMsg(calChatMsgs, calChatHistory, "model", aiData.reply || `Applied planner updates from ${file.name}.`);
+            await saveAndRecalculate(aiData.reply || `Planner "${file.name}" applied via Gemini AI.`);
+            return;
+          } catch (aiErr) {
+            appendChatMsg(calChatMsgs, calChatHistory, "model", `Gemini AI fallback (${aiErr.message}). Using built-in parser.`);
+          }
+        }
+
         const res = await PdfParser.parseCalendarFile(file);
         if (res.startDate && res.endDate) {
           globalSettings.semester = { startDate: res.startDate, endDate: res.endDate };
@@ -910,11 +1175,50 @@
       } catch (err) {
         showError(err.message || "Could not parse calendar file.");
       } finally {
+        pdfBtn.disabled = false;
         pdfInput.value = "";
       }
     });
 
-    loadPublishedTimetables().then(() => loadAllStudents());
+    async function sendPlannerChat() {
+      const msg = calInstEl ? calInstEl.value.trim() : "";
+      if (!msg) return;
+      if (!AI || !AI.hasApiKey()) {
+        showError("Enter a Gemini API key first.");
+        return;
+      }
+      clearError();
+      standingCalInstructions = msg;
+      appendChatMsg(calChatMsgs, calChatHistory, "user", msg);
+      calInstEl.value = "";
+      calChatSend.disabled = true;
+      const pendingBubble = appendChatMsg(calChatMsgs, calChatHistory, "pending", "Thinking...");
+      try {
+        const aiData = await AI.chatEditPlanner(msg, standingCalInstructions, globalSettings, calChatHistory);
+        if (pendingBubble) pendingBubble.remove();
+        applyPlannerUpdates(aiData);
+        appendChatMsg(calChatMsgs, calChatHistory, "model", aiData.reply || "Academic planner updated.");
+        await saveAndRecalculate(aiData.reply || "Planner updated via Gemini AI.");
+      } catch (err) {
+        if (pendingBubble) pendingBubble.remove();
+        appendChatMsg(calChatMsgs, calChatHistory, "model", `Error: ${err.message}`);
+        showError(err.message || "Gemini chat request failed.");
+      } finally {
+        calChatSend.disabled = false;
+      }
+    }
+
+    if (calChatSend) calChatSend.addEventListener("click", sendPlannerChat);
+    if (calInstEl) {
+      calInstEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          sendPlannerChat();
+        }
+      });
+    }
+
+    loadAllStudents().then(() => loadPublishedTimetables());
   }
 
   init();

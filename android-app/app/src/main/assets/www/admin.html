@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AttendFlow — Admin Portal</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-  <link rel="stylesheet" href="css/admin.css?v=3" />
+  <link rel="stylesheet" href="css/admin.css?v=6" />
   <link rel="stylesheet" href="css/admin-ghost-intro.css" />
 </head>
 <body class="admin-booting">
@@ -82,12 +82,27 @@
       <div class="page-head"><div><h1>Calendar settings</h1>
         <p>Schedule changes apply to all students.</p></div>
       </div>
-      <div class="admin-card upload">
-        <div><h3>Academic calendar</h3><p id="admin-cal-status">Import dates and holidays from a PDF, CSV or text file.</p></div>
-        <input id="admin-pdf-input" type="file" accept=".pdf,.txt,.csv" class="hidden">
-        <button id="admin-pdf-btn" type="button" class="btn btn-neon">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M3 15v5h18v-5"/></svg>Import calendar
-        </button>
+      <div class="admin-card">
+        <div class="upload">
+          <div>
+            <h3>Upload academic planner / calendar</h3>
+            <p id="admin-cal-status">Import dates, holidays, and events from a PDF, image, CSV, or text file using Gemini AI.</p>
+          </div>
+          <input id="admin-pdf-input" type="file" accept=".pdf,.txt,.csv,.png,.jpg,.jpeg,.webp" class="hidden">
+          <button id="admin-pdf-btn" type="button" class="btn btn-neon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M3 15v5h18v-5"/></svg>Upload planner
+          </button>
+        </div>
+        <div class="ai-instructions-wrap">
+          <label class="ai-label" for="cal-ai-instructions">Upload instructions &amp; Planner Chatbot (Gemini AI)</label>
+          <div id="cal-chat-messages" class="ai-chat-messages"></div>
+          <div class="ai-input-row">
+            <textarea id="cal-ai-instructions" class="admin-input ai-textarea" rows="2" placeholder="Give upload instructions or chat to edit dates, holidays &amp; events (e.g. Mark Feb 14 as Holiday)..."></textarea>
+            <button id="cal-chat-send" type="button" class="btn btn-neon ai-send-btn">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>Send
+            </button>
+          </div>
+        </div>
       </div>
 
       <div class="settings-grid">
@@ -172,15 +187,33 @@
         </div>
       </div>
 
-      <div class="admin-card upload">
-        <div>
-          <h3>Upload timetable file</h3>
-          <p id="tt-upload-status">No timetable uploaded yet. Supports PDF, Excel (.xlsx, .xls, .csv), and images.</p>
+      <div class="admin-card">
+        <div class="upload">
+          <div>
+            <h3>Upload timetable file</h3>
+            <p id="tt-upload-status">No timetable uploaded yet. Supports PDF, Excel (.xlsx, .xls, .csv), and images via Gemini AI.</p>
+          </div>
+          <input id="admin-tt-input" type="file" accept=".pdf,.xlsx,.xls,.csv,.txt,.png,.jpg,.jpeg,.webp" class="hidden" />
+          <button id="admin-tt-upload-btn" type="button" class="btn btn-neon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M3 15v5h18v-5"/></svg>Upload timetable
+          </button>
         </div>
-        <input id="admin-tt-input" type="file" accept=".pdf,.xlsx,.xls,.csv,.txt,.png,.jpg,.jpeg,.webp" class="hidden" />
-        <button id="admin-tt-upload-btn" type="button" class="btn btn-neon">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M3 15v5h18v-5"/></svg>Upload timetable
-        </button>
+        <div class="ai-instructions-wrap">
+          <div class="ai-label-row">
+            <label class="ai-label" for="tt-ai-instructions">Upload instructions &amp; Timetable Chatbot (Gemini AI)</label>
+            <div class="ai-key-inline">
+              <input id="admin-gemini-key" type="password" class="admin-input ai-key-input" placeholder="Gemini API key (optional if set on server)" autocomplete="off" />
+              <button id="admin-gemini-save" type="button" class="btn">Save key</button>
+            </div>
+          </div>
+          <div id="tt-chat-messages" class="ai-chat-messages"></div>
+          <div class="ai-input-row">
+            <textarea id="tt-ai-instructions" class="admin-input ai-textarea" rows="2" placeholder="Give upload instructions or send commands to edit the timetable below (e.g. change club to bub)..."></textarea>
+            <button id="tt-chat-send" type="button" class="btn btn-neon ai-send-btn">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>Send
+            </button>
+          </div>
+        </div>
       </div>
 
       <div id="tt-parse-warnings" class="admin-notice hidden" style="border-color: rgba(250,204,21,0.45); color: #facc15;"></div>
@@ -240,14 +273,15 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <script src="js/config.js"></script>
+  <script src="js/config.js?v=4"></script>
   <script src="js/supabase-client.js"></script>
   <script src="js/calculator.js"></script>
-  <script src="js/timetable.js?v=1"></script>
+  <script src="js/timetable.js?v=4"></script>
+  <script src="js/gemini-helper.js?v=3"></script>
   <script src="js/pdf-calendar.js"></script>
-  <script src="js/tracker-store.js"></script>
+  <script src="js/tracker-store.js?v=3"></script>
   <script src="js/admin-ghost-intro.js"></script>
-  <script src="js/matrix-bg.js"></script>
-  <script src="js/admin.js?v=3"></script>
+  <script src="js/matrix-bg.js?v=2"></script>
+  <script src="js/admin.js?v=7"></script>
 </body>
 </html>

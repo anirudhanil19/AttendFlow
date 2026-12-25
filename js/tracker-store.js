@@ -217,6 +217,7 @@
       baseState.extractedHolidays = globalSettings.extractedHolidays || {};
       baseState.calendarOverrides = globalSettings.calendarOverrides || {};
       baseState.calendarActivities = globalSettings.calendarActivities || defaultCalendarActivities();
+      baseState.timetables = Array.isArray(globalSettings.timetables) ? globalSettings.timetables : [];
     }
 
     try {

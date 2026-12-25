@@ -79,6 +79,7 @@
   applyTheme(getSavedTheme());
 
   function toggleWithInkSplash(btn, event) {
+    if (window.AttendFlowHaptics) window.AttendFlowHaptics.selection();
     btn.classList.remove("is-squashing");
     void btn.offsetWidth;
     btn.classList.add("is-squashing");
@@ -171,6 +172,16 @@
     applyTheme(getSavedTheme());
     document.querySelectorAll(switchSelector).forEach((btn) => {
       btn.addEventListener("click", (e) => toggleWithInkSplash(btn, e));
+    });
+
+    // Cursor & touch interactive glow + bounce for AttendFlow brand mark
+    document.querySelectorAll(".auth-brand, .topbar-brand .brand-icon").forEach((el) => {
+      el.addEventListener("click", () => {
+        el.classList.remove("is-bouncing");
+        void el.offsetWidth;
+        el.classList.add("is-bouncing");
+        window.setTimeout(() => el.classList.remove("is-bouncing"), 480);
+      });
     });
   });
 })();

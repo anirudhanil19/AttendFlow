@@ -4,9 +4,11 @@
   const Calc = window.AttendanceCalc;
   const Store = window.TrackerStore;
   const TT = window.TimetableManager;
+  const Haptics = window.AttendFlowHaptics;
 
   let currentStudent = null;
   let state = null;
+  let lastCommittedJson = null;
   let calc = null;
   let activeTimetable = null;
   let lastPoppedPeriod = -1;
@@ -137,6 +139,7 @@
   }
 
   function persistAndRender() {
+    // Optimistic UI update: re-render immediately, save asynchronously with rollback safety
     calc = Calc.calculateAll(state);
     renderAll();
 
@@ -152,8 +155,21 @@
     const syncEl = document.getElementById("sync-status");
     try {
       const ok = await Store.saveState(currentStudent.rollNo, state);
+      lastCommittedJson = JSON.stringify(state);
       syncEl.textContent = ok ? "Synced to Cloud" : "Saved Locally";
     } catch {
+      if (navigator.onLine !== false && lastCommittedJson) {
+        try {
+          state = JSON.parse(lastCommittedJson);
+          calc = Calc.calculateAll(state);
+          renderAll();
+          Haptics?.error();
+          showError("Could not save changes. Restored previous state.");
+          return;
+        } catch {
+          // ignore parse fallback
+        }
+      }
       syncEl.textContent = "Saved Locally";
     }
   }
@@ -956,6 +972,50 @@
       });
 
       actionTd.append(editBtn, delBtn);
+
+      // Swipe left on mobile OD row to delete
+      tr.className = "od-swipe-row";
+      let odStartX = null;
+      let odStartY = null;
+      let odDragging = false;
+      tr.addEventListener("touchstart", (ev) => {
+        if (!mobileLayout.matches || ev.touches.length !== 1) return;
+        if (ev.target && ev.target.closest("button")) return;
+        odStartX = ev.touches[0].clientX;
+        odStartY = ev.touches[0].clientY;
+        odDragging = false;
+      }, { passive: true });
+      tr.addEventListener("touchmove", (ev) => {
+        if (odStartX === null || !ev.touches.length) return;
+        const dx = ev.touches[0].clientX - odStartX;
+        const dy = ev.touches[0].clientY - odStartY;
+        if (!odDragging && Math.abs(dy) > Math.abs(dx)) {
+          odStartX = null;
+          return;
+        }
+        if (dx < -8) {
+          odDragging = true;
+          tr.classList.add("is-swiping");
+          tr.style.transform = `translate3d(${Math.max(-130, dx)}px, 0, 0)`;
+        }
+      }, { passive: true });
+      tr.addEventListener("touchend", (ev) => {
+        if (odStartX === null || !ev.changedTouches.length) return;
+        const dx = ev.changedTouches[0].clientX - odStartX;
+        odStartX = null;
+        tr.classList.remove("is-swiping");
+        if (odDragging && dx <= -92) {
+          Haptics?.medium();
+          tr.classList.add("is-swipe-deleting");
+          window.setTimeout(() => {
+            state.odEntries = state.odEntries.filter((x) => x.id !== entry.id);
+            persistAndRender();
+          }, 210);
+        } else {
+          tr.style.transform = "";
+        }
+      }, { passive: true });
+
       tbody.appendChild(tr);
     });
   }
@@ -1391,14 +1451,15 @@
         if (isCurrent) button.setAttribute("aria-current", "page");
         else button.removeAttribute("aria-current");
       });
+      if (tabChanged) Haptics?.selection();
       if (tabChanged && mobileLayout.matches) {
         const reduceMotion = reduceAnimations();
         window.scrollTo({ top: 0, behavior: "instant" });
-        if (!reduceMotion) {
-          document.getElementById("tab-" + activeTab)?.animate?.(
-            [{ opacity: .35, transform: "translate3d(0,10px,0)" }, { opacity: 1, transform: "none" }],
-            { duration: 240, easing: "cubic-bezier(.2,.75,.25,1)" }
-          );
+        const targetPanel = document.getElementById("tab-" + activeTab);
+        if (!reduceMotion && targetPanel) {
+          targetPanel.classList.remove("is-morph-enter");
+          void targetPanel.offsetWidth;
+          targetPanel.classList.add("is-morph-enter");
         }
       }
     }
@@ -1491,7 +1552,8 @@
         window.setTimeout(() => { ignoreNextDockClick = false; }, 0);
         const route = ["overview", "calendar", "details", "predictor", "goal"];
         const routeIndex = Math.max(0, route.indexOf(activeTab) < 0 ? 2 : route.indexOf(activeTab));
-        const nextIndex = Math.max(0, Math.min(route.length - 1, routeIndex + (deltaX < 0 ? 1 : -1)));
+        // Swipe left -> left tab (-1), swipe right -> right tab (+1)
+        const nextIndex = Math.max(0, Math.min(route.length - 1, routeIndex + (deltaX < 0 ? -1 : 1)));
         switchTab(route[nextIndex], true);
       };
       mobileDock.addEventListener("pointerup", finishDockGesture);
@@ -1508,6 +1570,105 @@
         switchTab(primaryDockTabs[nextIndex], true);
         document.querySelector(`.mobile-bottom-nav [data-mobile-tab="${primaryDockTabs[nextIndex]}"]`)?.focus();
       });
+    }
+
+    // Swipe anywhere on the mobile app screen to change tabs + edge-back + rubber-banding
+    const mainContainer = document.querySelector("main.container");
+    if (mainContainer) {
+      let swipeStartX = null;
+      let swipeStartY = null;
+      let swipeStartTime = 0;
+      let swipeBlocked = false;
+      let isEdgeSwipe = false;
+      let rubberPullY = 0;
+      let rubberMode = null;
+      const blockedSelector =
+        'input, textarea, select, button, .table-wrap, .tt-editor-wrap, .nav-tabs, .mobile-bottom-nav, .mobile-drawer, .timetable-sheet, dialog';
+
+      mainContainer.addEventListener("touchstart", (event) => {
+        if (!mobileLayout.matches || event.touches.length !== 1) {
+          swipeStartX = null;
+          return;
+        }
+        const touch = event.touches[0];
+        const openDialog = document.querySelector("dialog[open]");
+        const openDrawer = mobileDrawer && mobileDrawer.classList.contains("is-open");
+        const openSheet = document.getElementById("timetable-sheet")?.classList.contains("is-open");
+        isEdgeSwipe = touch.clientX <= 26;
+        swipeBlocked = Boolean(
+          openDialog || openDrawer || openSheet || (event.target && event.target.closest(blockedSelector))
+        );
+        swipeStartX = touch.clientX;
+        swipeStartY = touch.clientY;
+        swipeStartTime = performance.now();
+        rubberPullY = 0;
+        rubberMode = null;
+      }, { passive: true });
+
+      mainContainer.addEventListener("touchmove", (event) => {
+        if (!mobileLayout.matches || swipeStartY === null || event.touches.length !== 1) return;
+        const touch = event.touches[0];
+        const dy = touch.clientY - swipeStartY;
+        const dx = touch.clientX - swipeStartX;
+        if (Math.abs(dy) <= Math.abs(dx)) return;
+
+        const atTop = window.scrollY <= 0;
+        const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+        if ((atTop && dy > 6) || (atBottom && dy < -6)) {
+          rubberMode = atTop && dy > 6 ? "top" : "bottom";
+          const damped = (dy * 0.28) / (1 + Math.abs(dy) / 260);
+          rubberPullY = Math.max(-52, Math.min(52, damped));
+          mainContainer.classList.add("is-rubber-pulling");
+          mainContainer.style.setProperty("--rubber-y", `${rubberPullY.toFixed(1)}px`);
+        }
+      }, { passive: true });
+
+      mainContainer.addEventListener("touchend", (event) => {
+        if (rubberMode) {
+          mainContainer.classList.remove("is-rubber-pulling");
+          mainContainer.style.setProperty("--rubber-y", "0px");
+          rubberMode = null;
+          rubberPullY = 0;
+        }
+        if (!mobileLayout.matches || swipeStartX === null || !event.changedTouches.length) {
+          swipeStartX = null;
+          return;
+        }
+        const dx = event.changedTouches[0].clientX - swipeStartX;
+        const dy = event.changedTouches[0].clientY - swipeStartY;
+        swipeStartX = null;
+        swipeStartY = null;
+
+        // Screen-edge swipe back gesture
+        if (isEdgeSwipe && dx > 64 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+          isEdgeSwipe = false;
+          if (typeof window.attendFlowBack === "function" && window.attendFlowBack()) {
+            Haptics?.light();
+            return;
+          }
+          if (activeTab !== "overview") {
+            Haptics?.light();
+            switchTab("overview", true);
+            return;
+          }
+        }
+        if (swipeBlocked) return;
+        if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+        const routeIndex = Math.max(
+          0,
+          primaryDockTabs.indexOf(activeTab) < 0 ? 2 : primaryDockTabs.indexOf(activeTab)
+        );
+        // Swipe left -> left tab (-1), swipe right -> right tab (+1)
+        const nextIndex = Math.max(
+          0,
+          Math.min(primaryDockTabs.length - 1, routeIndex + (dx < 0 ? -1 : 1))
+        );
+        if (nextIndex !== routeIndex) {
+          Haptics?.selection();
+          switchTab(primaryDockTabs[nextIndex], true);
+          resetDockCollapseTimer();
+        }
+      }, { passive: true });
     }
     if (mobileLayout.matches) arrangeDashboard();
     mobileLayout.addEventListener("change", arrangeDashboard);
@@ -1602,6 +1763,7 @@
     document.getElementById("today-period-strip").addEventListener("click", (event) => {
       const button = event.target.closest("[data-home-period]");
       if (!button) return;
+      Haptics?.selection();
       const index = Number(button.dataset.homePeriod);
       const date = calc.todayStr;
       const day = state.dailyAttendance[date] || {};
@@ -1616,6 +1778,44 @@
       }
       persistAndRender();
     });
+
+    // Velocity-driven pan-to-dismiss for bottom sheets (#mobile-drawer & #timetable-sheet)
+    function attachSheetPanDismiss(sheetEl, closeFn) {
+      if (!sheetEl) return;
+      let startY = null;
+      let startTime = 0;
+      let currentDy = 0;
+      sheetEl.addEventListener("touchstart", (ev) => {
+        if (!sheetEl.classList.contains("is-open") || ev.touches.length !== 1) return;
+        if (sheetEl.scrollTop > 0) return;
+        startY = ev.touches[0].clientY;
+        startTime = performance.now();
+        currentDy = 0;
+      }, { passive: true });
+      sheetEl.addEventListener("touchmove", (ev) => {
+        if (startY === null || !ev.touches.length) return;
+        const dy = ev.touches[0].clientY - startY;
+        if (dy > 0) {
+          currentDy = dy;
+          sheetEl.classList.add("is-dragging");
+          sheetEl.style.transform = `translateY(${dy.toFixed(1)}px)`;
+        }
+      }, { passive: true });
+      sheetEl.addEventListener("touchend", () => {
+        if (startY === null) return;
+        const dt = Math.max(1, performance.now() - startTime);
+        const vy = currentDy / dt;
+        sheetEl.classList.remove("is-dragging");
+        sheetEl.style.transform = "";
+        startY = null;
+        if (currentDy > 90 || vy > 0.45) {
+          Haptics?.light();
+          closeFn();
+        }
+        currentDy = 0;
+      }, { passive: true });
+    }
+    attachSheetPanDismiss(mobileDrawer, closeMobileDrawer);
 
     // Long-press Home navigation button to open Class Timetable bottom sheet
     const ttSheet = document.getElementById("timetable-sheet");
@@ -1635,9 +1835,7 @@
       const effDate = activeTimetable.effectiveDate || "";
       ttMeta.textContent = effDate ? `Effective from ${effDate}` : (activeTimetable.title || "");
       const todayKey = TT.getDayKey(calc.todayStr);
-      const showSat = Array.isArray(activeTimetable.schedule.sat) &&
-        activeTimetable.schedule.sat.some((s) => String(s || "").trim() !== "");
-      const rows = TT.DAYS.filter((d) => d.key !== "sat" || showSat);
+      const rows = TT.DAYS;
       const headCols = Array.from({ length: 7 }, (_, i) => `<th>P${i + 1}</th>`).join("");
       const bodyRows = rows.map((d) => {
         const list = activeTimetable.schedule[d.key] || [];
@@ -1682,6 +1880,7 @@
 
     if (ttClose) ttClose.addEventListener("click", closeTimetableSheet);
     if (ttBackdrop) ttBackdrop.addEventListener("click", closeTimetableSheet);
+    attachSheetPanDismiss(ttSheet, closeTimetableSheet);
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && ttSheet && ttSheet.classList.contains("is-open")) {
         closeTimetableSheet();
@@ -1702,6 +1901,7 @@
         clearPress();
         pressTimer = setTimeout(() => {
           longPressFired = true;
+          Haptics?.medium();
           openTimetableSheet();
         }, 450);
       });
@@ -1721,6 +1921,7 @@
     }
 
     document.getElementById("quick-present-btn").addEventListener("click", () => {
+      Haptics?.success();
       const d = calc.todayStr;
       state.dailyAttendance[d] = {
         ...(state.dailyAttendance[d] || {}),
@@ -1729,6 +1930,7 @@
       persistAndRender();
     });
     document.getElementById("quick-absent-btn").addEventListener("click", () => {
+      Haptics?.medium();
       const d = calc.todayStr;
       state.dailyAttendance[d] = {
         ...(state.dailyAttendance[d] || {}),
@@ -1737,6 +1939,7 @@
       persistAndRender();
     });
     document.getElementById("quick-edit-btn").addEventListener("click", () => {
+      Haptics?.light();
       openDayModal(calc.todayStr);
     });
 
@@ -1998,12 +2201,16 @@
     updateClock();
     document.getElementById("od-date").value = Calc.toDateStr(new Date());
 
+    document.body.classList.add("is-dash-loading");
     const loaded = await Store.loadState(currentStudent.rollNo);
     state = loaded.state;
+    lastCommittedJson = JSON.stringify(state);
     calc = Calc.calculateAll(state);
+    const loadTimetable = () => TT.loadActiveTimetable(calc.todayStr, state.timetables);
     if (TT) {
-      activeTimetable = await TT.loadActiveTimetable(calc.todayStr);
+      activeTimetable = await loadTimetable();
     }
+    document.body.classList.remove("is-dash-loading");
     document.getElementById("sync-status").textContent = loaded.synced
       ? "Synced to Cloud"
       : Store.isDirty(currentStudent.rollNo)
@@ -2019,7 +2226,7 @@
         if (ok) showNotice("Offline attendance changes synced to cloud.");
       }
       if (TT) {
-        const refreshed = await TT.loadActiveTimetable(calc.todayStr);
+        const refreshed = await TT.loadActiveTimetable(calc.todayStr, state.timetables);
         activeTimetable = refreshed;
         renderOverview();
       }

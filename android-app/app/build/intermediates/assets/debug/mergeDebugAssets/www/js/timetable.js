@@ -5,7 +5,6 @@
     { key: "wed", label: "Wed", pattern: /\b(wednesday|wed)\b/i },
     { key: "thu", label: "Thu", pattern: /\b(thursday|thurs|thur|thu)\b/i },
     { key: "fri", label: "Fri", pattern: /\b(friday|fri)\b/i },
-    { key: "sat", label: "Sat", pattern: /\b(saturday|sat)\b/i },
   ];
   const PERIOD_COUNT = 7;
   const CACHE_KEY = "attendflow_timetable_cache";
@@ -43,7 +42,7 @@
   function getDayKey(dateStr) {
     const date = new Date(dateStr + "T12:00:00");
     if (Number.isNaN(date.getTime())) return null;
-    const map = [null, "mon", "tue", "wed", "thu", "fri", "sat"];
+    const map = [null, "mon", "tue", "wed", "thu", "fri", null];
     return map[date.getDay()] || null;
   }
 
@@ -92,8 +91,19 @@
     }
   }
 
-  async function loadActiveTimetable(dateStr) {
+  function pickActiveFromList(list, dateStr) {
+    if (!Array.isArray(list) || !list.length) return null;
+    const target = dateStr || new Date().toISOString().slice(0, 10);
+    const eligible = list
+      .filter((t) => t && t.schedule && (!t.effectiveDate || t.effectiveDate <= target))
+      .sort((a, b) => String(b.effectiveDate || "").localeCompare(String(a.effectiveDate || "")));
+    const chosen = eligible[0];
+    return chosen ? { ...chosen, schedule: normalizeSchedule(chosen.schedule) } : null;
+  }
+
+  async function loadActiveTimetable(dateStr, fallbackList) {
     const cached = getCachedTimetable();
+    const fallbackMatch = pickActiveFromList(fallbackList, dateStr);
     if (
       navigator.onLine !== false &&
       global.isSupabaseConfigured &&
@@ -109,14 +119,18 @@
             setCachedTimetable(normalized);
             return normalized;
           }
+          if (fallbackMatch) {
+            setCachedTimetable(fallbackMatch);
+            return fallbackMatch;
+          }
           setCachedTimetable(null);
           return null;
         }
       } catch {
-        // offline or RPC not deployed yet -> fall back to cached
+        // offline or RPC not deployed yet -> fall back to globalSettings / cached
       }
     }
-    return cached;
+    return fallbackMatch || cached;
   }
 
   function detectDayKey(cellText) {
@@ -198,7 +212,7 @@
     const matrixResult = parseMatrix(rows);
     if (matrixResult.matchedRows > 0) return matrixResult;
 
-    // Single-space line fallback: "Mon DBMS OS CN AI Ethics Lab Lab"
+    // Single-space line fallback: "Mon FDS WT MPMC AI WT BCT AI" (merges "<SUBJ> LAB" when row > 7 tokens)
     const schedule = emptySchedule();
     let matchedRows = 0;
     for (const line of lines) {
@@ -206,7 +220,20 @@
       if (parts.length < 2) continue;
       const dayKey = detectDayKey(parts[0]);
       if (!dayKey) continue;
-      const values = parts.slice(1).filter((p) => !isBreakLabel(p));
+      const rawVals = parts.slice(1).filter((p) => !isBreakLabel(p));
+      const values = [];
+      for (let idx = 0; idx < rawVals.length; idx++) {
+        const cur = rawVals[idx];
+        const next = rawVals[idx + 1];
+        const remainingRaw = rawVals.length - idx;
+        const remainingSlots = PERIOD_COUNT - values.length;
+        if (next && /^(lab|pr|pract|practical|tut)$/i.test(next) && remainingRaw > remainingSlots) {
+          values.push(`${cur} ${next}`);
+          idx++;
+        } else {
+          values.push(cur);
+        }
+      }
       for (let i = 0; i < Math.min(PERIOD_COUNT, values.length); i++) {
         schedule[dayKey][i] = values[i];
       }
