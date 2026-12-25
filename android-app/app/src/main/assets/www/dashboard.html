@@ -4,13 +4,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <script>try { document.documentElement.dataset.theme = localStorage.getItem("attendflow-theme-v2") || "dark" } catch (_) { document.documentElement.dataset.theme = "dark" }</script>
+  <script>try { document.documentElement.dataset.theme = localStorage.getItem("attendflow_theme") || "dark" } catch (_) { document.documentElement.dataset.theme = "dark" }</script>
   <title>AttendFlow — Student Attendance Tracker & Predictor</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Merienda:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-  <link rel="stylesheet" href="css/styles.css?v=14" />
+  <link rel="stylesheet" href="css/styles.css?v=18" />
+  <link rel="stylesheet" href="css/styles.css?v=19" />
   <link rel="stylesheet" href="css/profile.css" media="(max-width: 768px)" />
 </head>
 
@@ -26,13 +24,16 @@
               stroke-linejoin="round" />
           </svg>
         </div>
-        <button type="button" class="brand-icon mobile-layout mobile-theme-icon" role="switch" aria-checked="false" aria-label="Switch to light theme">
+        <button type="button" class="brand-icon mobile-layout mobile-theme-icon" role="switch" aria-checked="false"
+          aria-label="Switch to light theme">
           <svg class="moon-icon" viewBox="0 0 24 24" fill="#fff" aria-hidden="true">
-            <path d="M21.7 14.2A10 10 0 0 1 9.8 2.3 10 10 0 1 0 21.7 14.2Z"/>
+            <path d="M21.7 14.2A10 10 0 0 1 9.8 2.3 10 10 0 1 0 21.7 14.2Z" />
           </svg>
           <svg class="sun-icon" viewBox="0 0 24 24" fill="#000" aria-hidden="true">
-            <circle cx="12" cy="12" r="5.3"/>
-            <path d="M12 1.5V4m0 16v2.5M1.5 12H4m16 0h2.5M4.6 4.6l1.8 1.8m11.2 11.2 1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8" stroke="#000" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="12" cy="12" r="5.3" />
+            <path
+              d="M12 1.5V4m0 16v2.5M1.5 12H4m16 0h2.5M4.6 4.6l1.8 1.8m11.2 11.2 1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"
+              stroke="#000" stroke-width="2" stroke-linecap="round" />
           </svg>
         </button>
         <div>
@@ -43,16 +44,21 @@
       </div>
 
       <div class="topbar-actions">
-        <button class="theme-toggle desktop-theme-toggle" type="button" role="switch" aria-checked="false" aria-label="Switch theme" title="Switch theme">
+        <button class="theme-toggle desktop-theme-toggle" type="button" role="switch" aria-checked="false"
+          aria-label="Switch theme" title="Switch theme">
           <span class="theme-toggle-thumb" aria-hidden="true"></span>
           <span class="theme-toggle-sun-slot" aria-hidden="true">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="4"></circle>
-              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+              <path
+                d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41">
+              </path>
             </svg>
           </span>
           <span class="theme-toggle-moon" aria-hidden="true">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
             </svg>
           </span>
@@ -63,16 +69,12 @@
         <button id="signout-btn" type="button" class="btn btn-secondary btn-sm desktop-only-action">
           Sign Out
         </button>
-        <button
-          id="mobile-menu-btn"
-          type="button"
-          class="mobile-menu-btn profile-menu-btn"
-          aria-label="Profile settings"
-          aria-haspopup="dialog"
-          aria-expanded="false"
-          aria-controls="profile-settings"
-        >
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12a4.2 4.2 0 1 0 0-8.4 4.2 4.2 0 0 0 0 8.4Zm0 2c-4.4 0-8 2.3-8 5.1V21h16v-1.9c0-2.8-3.6-5.1-8-5.1Z"/></svg>
+        <button id="mobile-menu-btn" type="button" class="mobile-menu-btn profile-menu-btn"
+          aria-label="Profile settings" aria-haspopup="dialog" aria-expanded="false" aria-controls="profile-settings">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path
+              d="M12 12a4.2 4.2 0 1 0 0-8.4 4.2 4.2 0 0 0 0 8.4Zm0 2c-4.4 0-8 2.3-8 5.1V21h16v-1.9c0-2.8-3.6-5.1-8-5.1Z" />
+          </svg>
         </button>
       </div>
     </div>
@@ -84,11 +86,12 @@
     <div class="mobile-drawer-handle" aria-hidden="true"></div>
     <div class="mobile-drawer-header">
       <div>
-    <div class="mobile-drawer-title">More</div>
+        <div class="mobile-drawer-title">More</div>
         <div id="mobile-sync-status" class="mobile-drawer-sync">Synced</div>
       </div>
       <button id="mobile-drawer-close" type="button" class="mobile-drawer-close" aria-label="Close menu">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+          stroke-linecap="round">
           <path d="M18 6L6 18M6 6l12 12"></path>
         </svg>
       </button>
@@ -97,32 +100,60 @@
     <div class="mobile-drawer-section-label">More</div>
     <nav class="mobile-drawer-nav" aria-label="More attendance views">
       <button type="button" class="mobile-drawer-item active" data-mobile-tab="details">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5m0 14h16"/><path d="m7 15 4-4 3 2 5-6"/></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 19V5m0 14h16" />
+          <path d="m7 15 4-4 3 2 5-6" />
+        </svg>
         <span>Details</span>
       </button>
       <button type="button" class="mobile-drawer-item" data-mobile-tab="overview">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="1.5" />
+          <rect x="14" y="3" width="7" height="7" rx="1.5" />
+          <rect x="3" y="14" width="7" height="7" rx="1.5" />
+          <rect x="14" y="14" width="7" height="7" rx="1.5" />
+        </svg>
         <span>Overview</span>
       </button>
       <button type="button" class="mobile-drawer-item" data-mobile-tab="calendar">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="2" />
+          <path d="M16 2v4M8 2v4M3 10h18" />
+        </svg>
         <span>Attendance Calendar</span>
       </button>
       <button type="button" class="mobile-drawer-item" data-mobile-tab="predictor">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 17l6-6 4 4 8-8" />
+          <path d="M17 7h4v4" />
+        </svg>
         <span>Attendance Predictor</span>
       </button>
       <button type="button" class="mobile-drawer-item" data-mobile-tab="goal">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v2"/></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9" />
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 3v2" />
+        </svg>
         <span>75% Attendance Goal</span>
       </button>
       <button type="button" class="mobile-drawer-item" data-mobile-tab="od">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15l2 2 4-4"/></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+          <path d="M14 2v6h6M9 15l2 2 4-4" />
+        </svg>
         <span>On Duty Manager</span>
       </button>
       <button type="button" class="mobile-drawer-item" data-mobile-tab="insights">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-          <path d="M3 21h18M6 17v-6m6 6V3m6 14V7"/>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" aria-hidden="true">
+          <path d="M3 21h18M6 17v-6m6 6V3m6 14V7" />
         </svg>
         <span>Period Insights</span>
       </button>
@@ -131,10 +162,20 @@
     <div class="mobile-drawer-section-label">Account</div>
     <div class="drawer-theme-row">
       <span>Appearance</span>
-      <button class="theme-toggle mobile-theme-toggle" type="button" role="switch" aria-checked="false" aria-label="Switch theme" title="Switch theme">
+      <button class="theme-toggle mobile-theme-toggle" type="button" role="switch" aria-checked="false"
+        aria-label="Switch theme" title="Switch theme">
         <span class="theme-toggle-thumb" aria-hidden="true"></span>
-        <span class="theme-toggle-sun-slot" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l-1.41-1.41M17.66 6.34l-1.41-1.41"></path></svg></span>
-        <span class="theme-toggle-moon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></span>
+        <span class="theme-toggle-sun-slot" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24"
+            fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path
+              d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l-1.41-1.41M17.66 6.34l-1.41-1.41">
+            </path>
+          </svg></span>
+        <span class="theme-toggle-moon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg></span>
       </button>
     </div>
     <div class="mobile-drawer-actions">
@@ -150,24 +191,49 @@
   <!-- Mobile Bottom Navigation Dock -->
   <nav class="mobile-bottom-nav no-print" aria-label="Quick Mobile Navigation">
     <span class="mobile-dock-indicator" aria-hidden="true"></span>
-    <button type="button" class="mobile-dock-btn active" data-mobile-tab="overview" aria-label="Home" aria-current="page">
-      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9M9 20v-6h6v6"/></svg>
+    <button type="button" class="mobile-dock-btn active" data-mobile-tab="overview" aria-label="Home"
+      aria-current="page">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path d="m3 10 9-7 9 7" />
+        <path d="M5 9v11h14V9M9 20v-6h6v6" />
+      </svg>
       <span>Home</span>
     </button>
     <button type="button" class="mobile-dock-btn" data-mobile-tab="calendar" aria-label="Calendar">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="4" width="18" height="18" rx="2" />
+        <path d="M16 2v4M8 2v4M3 10h18" />
+      </svg>
       <span>Calendar</span>
     </button>
-    <button id="mobile-dock-more" type="button" class="mobile-dock-btn mobile-dock-center" aria-label="More" aria-expanded="false" aria-controls="mobile-drawer">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
+    <button id="mobile-dock-more" type="button" class="mobile-dock-btn mobile-dock-center" aria-label="More"
+      aria-expanded="false" aria-controls="mobile-drawer">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+        stroke-linecap="round">
+        <circle cx="5" cy="12" r="1.5" />
+        <circle cx="12" cy="12" r="1.5" />
+        <circle cx="19" cy="12" r="1.5" />
+      </svg>
       <span>More</span>
     </button>
     <button type="button" class="mobile-dock-btn" data-mobile-tab="predictor" aria-label="Predict">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 17l6-6 4 4 8-8" />
+        <path d="M17 7h4v4" />
+      </svg>
       <span>Predict</span>
     </button>
     <button type="button" class="mobile-dock-btn" data-mobile-tab="goal" aria-label="75% Tracker">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8.5 16 7-8"/><circle cx="8.5" cy="8.5" r="1.25"/><circle cx="15.5" cy="15.5" r="1.25"/></svg>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+        stroke-linecap="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="10" />
+        <path d="m8.5 16 7-8" />
+        <circle cx="8.5" cy="8.5" r="1.25" />
+        <circle cx="15.5" cy="15.5" r="1.25" />
+      </svg>
       <span>75%</span>
     </button>
   </nav>
@@ -206,6 +272,7 @@
       <button class="nav-tab" data-tab="insights" role="tab" aria-selected="false">Period Insights</button>
     </nav>
 
+    <h2 id="mobile-view-title" class="mobile-layout hidden"></h2>
     <nav id="more-subnav" class="more-subnav hidden" aria-label="More attendance views">
       <button type="button" class="more-tab active" data-more-tab="details" aria-current="page">Details</button>
       <button type="button" class="more-tab" data-more-tab="od">On Duty</button>
@@ -231,11 +298,13 @@
 
       <section id="holiday-card" class="card mobile-layout holiday-card hidden" aria-labelledby="holiday-heading">
         <div class="holiday-heading-row">
-          <svg width="42" height="46" viewBox="0 0 42 46" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M23 35H7a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4h23a4 4 0 0 1 4 4v8M10 3v6m16-6v6"/>
-            <path d="M4 8h29v5H4z" fill="currentColor"/>
-            <path d="M10 19h.2m6 0h.2m6 0h.2M10 25h.2m6 0h.2M10 30h.2m6 0h.2" stroke-width="3"/>
-            <circle cx="32" cy="28" r="7"/><path d="M28 34v8l4-3 4 3v-8" fill="currentColor"/>
+          <svg width="42" height="46" viewBox="0 0 42 46" fill="none" stroke="currentColor" stroke-width="2.3"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M23 35H7a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4h23a4 4 0 0 1 4 4v8M10 3v6m16-6v6" />
+            <path d="M4 8h29v5H4z" fill="currentColor" />
+            <path d="M10 19h.2m6 0h.2m6 0h.2M10 25h.2m6 0h.2M10 30h.2m6 0h.2" stroke-width="3" />
+            <circle cx="32" cy="28" r="7" />
+            <path d="M28 34v8l4-3 4 3v-8" fill="currentColor" />
           </svg>
           <div>
             <h3 id="holiday-heading">Today is a Holiday ✨</h3>
@@ -244,8 +313,10 @@
         </div>
         <p>No classes scheduled today. Enjoy your day off and rest!</p>
         <button id="view-holiday-calendar" type="button" class="btn btn-secondary">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-            <rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 14h.1m4 0h.1m4 0h.1M8 17h.1m4 0h.1"/>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="16" rx="3" />
+            <path d="M7 3v4m10-4v4M3 10h18M8 14h.1m4 0h.1m4 0h.1M8 17h.1m4 0h.1" />
           </svg>
           View Holiday Calendar
         </button>
@@ -253,7 +324,9 @@
       <section class="card mobile-layout home-schedule-card hidden" aria-labelledby="mobile-quick-title">
         <h3 id="mobile-quick-title" class="card-title">Today&apos;s Schedule</h3>
         <div id="mobile-quick-sub" class="home-day-status" aria-live="polite"></div>
-        <div id="today-period-strip" class="today-period-strip" role="group" aria-label="Today&apos;s seven periods"></div>
+        <div id="today-period-strip" class="today-period-strip" role="group" aria-label="Today&apos;s seven periods">
+        </div>
+        <p id="timetable-unconfigured-msg" class="timetable-unconfigured-msg hidden">Timetable not configured</p>
         <div class="home-quick-actions">
           <div class="home-secondary-actions"></div>
         </div>
@@ -261,8 +334,12 @@
       <section class="card mobile-layout home-attendance-card" aria-labelledby="home-attendance-title">
         <h3 id="home-attendance-title" class="card-title">Attendance</h3>
         <div class="attendance-ring-wrap">
-          <div id="home-attendance-ring" class="attendance-ring" role="progressbar" aria-label="Attendance with OD" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-            <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="attendance-ring-track" cx="60" cy="60" r="49"></circle><circle id="home-attendance-arc" class="attendance-ring-arc" cx="60" cy="60" r="49"></circle></svg>
+          <div id="home-attendance-ring" class="attendance-ring" role="progressbar" aria-label="Attendance with OD"
+            aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <circle class="attendance-ring-track" cx="60" cy="60" r="49"></circle>
+              <circle id="home-attendance-arc" class="attendance-ring-arc" cx="60" cy="60" r="49"></circle>
+            </svg>
             <strong id="home-attendance-value">N/A</strong>
           </div>
           <div id="home-attendance-fraction" class="attendance-fraction">0 / 0 periods</div>
@@ -286,17 +363,31 @@
 
     <section id="tab-details" class="tab-panel hidden">
       <div class="details-heading">
-        <div><h2>Attendance Details</h2><p id="mobile-roll" class="details-roll">Loading student details...</p></div>
+        <div>
+          <h2>Attendance Details</h2>
+          <p id="mobile-roll" class="details-roll">Loading student details...</p>
+        </div>
       </div>
       <div class="grid-2 details-extra-grid">
-        <div class="card"><h3 class="card-title">75% Goal Tracker</h3><div id="details-goal-progress"></div></div>
-        <div class="card"><h3 class="card-title">Today&apos;s Class Timeline</h3><div id="details-timeline"></div></div>
+        <div class="card">
+          <h3 class="card-title">75% Goal Tracker</h3>
+          <div id="details-goal-progress"></div>
+        </div>
+        <div class="card">
+          <h3 class="card-title">Today&apos;s Class Timeline</h3>
+          <div id="details-timeline"></div>
+        </div>
       </div>
     </section>
 
     <!-- 2. ATTENDANCE CALENDAR TAB -->
     <section id="tab-calendar" class="tab-panel hidden">
-      <h2 class="mobile-layout calendar-title"><button type="button" id="open-planner" aria-haspopup="dialog" aria-controls="planner" aria-label="Calendar · Open academic planner">Calendar<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M5 2h9l5 5v15H5zM14 2v6h5M8 12h8M8 16h6"/></svg></button></h2>
+      <h2 class="mobile-layout calendar-title"><button type="button" id="open-planner" aria-haspopup="dialog"
+          aria-controls="planner" aria-label="Calendar · Open academic planner">Calendar<svg width="20" height="20"
+            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"
+            aria-hidden="true">
+            <path d="M5 2h9l5 5v15H5zM14 2v6h5M8 12h8M8 16h6" />
+          </svg></button></h2>
       <div class="card no-print cal-bulk-header-card">
         <div class="flex-row justify-between">
           <div>
@@ -306,8 +397,14 @@
             </div>
           </div>
           <div class="flex-row" id="desktop-bulk-actions">
-            <button id="bulk-toggle-btn" type="button" class="btn btn-secondary btn-sm" aria-controls="bulk-bar" aria-expanded="false">
-              <svg class="mobile-layout" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"><circle cx="5" cy="7" r="2.5"/><circle cx="5" cy="17" r="2.5"/><path d="M11 7h10M11 17h10"/></svg>
+            <button id="bulk-toggle-btn" type="button" class="btn btn-secondary btn-sm" aria-controls="bulk-bar"
+              aria-expanded="false">
+              <svg class="mobile-layout" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-linecap="round" stroke-width="1.8">
+                <circle cx="5" cy="7" r="2.5" />
+                <circle cx="5" cy="17" r="2.5" />
+                <path d="M11 7h10M11 17h10" />
+              </svg>
               <span>Bulk Select Dates</span>
             </button>
           </div>
@@ -324,9 +421,19 @@
       <div class="card cal-main-card">
         <div class="cal-toolbar">
           <div class="cal-nav">
-            <button id="cal-prev" type="button" class="btn btn-secondary btn-sm" aria-label="Previous month"><span class="desktop-layout">&larr; Prev</span><svg class="mobile-layout" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m15 4-8 8 8 8"/></svg></button>
+            <button id="cal-prev" type="button" class="btn btn-secondary btn-sm" aria-label="Previous month"><span
+                class="desktop-layout">&larr; Prev</span><svg class="mobile-layout" width="20" height="20"
+                viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                aria-hidden="true">
+                <path d="m15 4-8 8 8 8" />
+              </svg></button>
             <span id="cal-month-label" class="cal-month-label" aria-live="polite"></span>
-            <button id="cal-next" type="button" class="btn btn-secondary btn-sm" aria-label="Next month"><span class="desktop-layout">Next &rarr;</span><svg class="mobile-layout" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg></button>
+            <button id="cal-next" type="button" class="btn btn-secondary btn-sm" aria-label="Next month"><span
+                class="desktop-layout">Next &rarr;</span><svg class="mobile-layout" width="20" height="20"
+                viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                aria-hidden="true">
+                <path d="m9 4 8 8-8 8" />
+              </svg></button>
             <button id="cal-today" type="button" class="btn btn-secondary btn-sm">Today</button>
           </div>
           <span id="cal-sem-range" class="tooltip-hint"></span>
@@ -552,7 +659,8 @@
 
   <dialog id="planner" class="native-dialog" aria-labelledby="planner-title" closedby="any">
     <header>
-      <div><h2 id="planner-title">Academic Planner</h2>
+      <div>
+        <h2 id="planner-title">Academic Planner</h2>
         <small id="planner-caption" aria-live="polite"></small>
       </div>
       <button type="button" id="planner-close" aria-label="Close planner">×</button>
@@ -583,20 +691,25 @@
       </div>
     </div>
     <section aria-labelledby="color-title">
-      <div class="setting-line"><strong id="color-title">Accent color</strong><button type="button" id="reset-color">Reset</button></div>
+      <div class="setting-line"><strong id="color-title">Accent color</strong><button type="button"
+          id="reset-color">Reset</button></div>
       <div id="color-options" role="group" aria-label="Accent color">
         <label class="custom-color" title="Custom color">+
           <input type="color" id="profile-color" aria-label="Custom accent color" value="#e63939">
         </label>
       </div>
     </section>
-    <label class="setting-line setting-row">Reduce motion<input id="profile-motion" type="checkbox" role="switch"></label>
+    <label class="setting-line setting-row">Reduce motion<input id="profile-motion" type="checkbox"
+        role="switch"></label>
     <details class="setting-row">
       <summary>Change password</summary>
       <form id="password-form">
-        <label>Current password<input class="input" name="current" type="password" autocomplete="current-password" required></label>
-        <label>New password<input class="input" name="replacement" type="password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters"></label>
-        <label>Confirm password<input class="input" name="confirmation" type="password" autocomplete="new-password" required></label>
+        <label>Current password<input class="input" name="current" type="password" autocomplete="current-password"
+            required></label>
+        <label>New password<input class="input" name="replacement" type="password" autocomplete="new-password"
+            minlength="8" required placeholder="At least 8 characters"></label>
+        <label>Confirm password<input class="input" name="confirmation" type="password" autocomplete="new-password"
+            required></label>
         <button class="btn btn-primary" type="submit">Update password</button>
       </form>
     </details>
@@ -611,14 +724,20 @@
       <button type="button" id="calendar-close" aria-label="Close day editor">&times;</button>
       <div class="calendar-date-nav">
         <button type="button" data-day-step="-1" aria-label="Previous day">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m15 4-8 8 8 8"/></svg>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" aria-hidden="true">
+            <path d="m15 4-8 8 8 8" />
+          </svg>
         </button>
         <div aria-live="polite">
           <h2 id="calendar-day-title"></h2>
           <div id="calendar-day-type"></div>
         </div>
         <button type="button" data-day-step="1" aria-label="Next day">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" aria-hidden="true">
+            <path d="m9 4 8 8-8 8" />
+          </svg>
         </button>
       </div>
       <div id="calendar-periods" class="today-period-strip" role="group" aria-label="Attendance by period"></div>
@@ -630,33 +749,33 @@
       <button type="button" id="calendar-save" class="btn btn-primary">Save</button>
     </div>
     <div class="day-details">
-    <div class="modal-header">
-      <div>
-        <h1 id="day-modal-title">Edit Day</h1>
-        <div id="day-modal-sub" class="tooltip-hint"></div>
+      <div class="modal-header">
+        <div>
+          <h1 id="day-modal-title">Edit Day</h1>
+          <div id="day-modal-sub" class="tooltip-hint"></div>
+        </div>
+        <button id="day-modal-close" type="button" class="btn btn-secondary btn-sm">Close</button>
       </div>
-      <button id="day-modal-close" type="button" class="btn btn-secondary btn-sm">Close</button>
-    </div>
 
-    <div class="flex-row justify-between" style="margin-bottom: 12px">
-      <div class="flex-row">
-        <button id="day-all-present" type="button" class="btn btn-primary btn-sm">Mark All Present</button>
-        <button id="day-all-absent" type="button" class="btn btn-danger btn-sm">Mark All Absent</button>
-        <button id="day-clear" type="button" class="btn btn-secondary btn-sm">Clear</button>
+      <div class="flex-row justify-between" style="margin-bottom: 12px">
+        <div class="flex-row">
+          <button id="day-all-present" type="button" class="btn btn-primary btn-sm">Mark All Present</button>
+          <button id="day-all-absent" type="button" class="btn btn-danger btn-sm">Mark All Absent</button>
+          <button id="day-clear" type="button" class="btn btn-secondary btn-sm">Clear</button>
+        </div>
       </div>
-    </div>
 
-    <div id="day-periods-container"></div>
+      <div id="day-periods-container"></div>
 
-    <div class="field" style="margin-top: 12px">
-      <label for="day-note-input">Day Note</label>
-      <input id="day-note-input" type="text" class="input" placeholder="Optional note for this date..." />
-    </div>
+      <div class="field" style="margin-top: 12px">
+        <label for="day-note-input">Day Note</label>
+        <input id="day-note-input" type="text" class="input" placeholder="Optional note for this date..." />
+      </div>
 
-    <div class="flex-row justify-between">
-      <span id="day-live-summary" class="tooltip-hint"></span>
-      <button id="day-save-btn" type="button" class="btn btn-primary">Save Day</button>
-    </div>
+      <div class="flex-row justify-between">
+        <span id="day-live-summary" class="tooltip-hint"></span>
+        <button id="day-save-btn" type="button" class="btn btn-primary">Save Day</button>
+      </div>
     </div>
   </dialog>
 
@@ -687,16 +806,35 @@
     </div>
   </dialog>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- CLASS TIMETABLE BOTTOM SHEET (Long-press Home) -->
+  <div id="timetable-sheet-backdrop" class="timetable-sheet-backdrop hidden" aria-hidden="true"></div>
+  <aside id="timetable-sheet" class="timetable-sheet hidden" role="dialog" aria-modal="true"
+    aria-labelledby="timetable-sheet-title" aria-hidden="true">
+    <div class="timetable-sheet-handle" aria-hidden="true"></div>
+    <div class="timetable-sheet-header">
+      <div>
+        <h3 id="timetable-sheet-title">Class Timetable</h3>
+        <div id="timetable-sheet-meta" class="timetable-sheet-meta"></div>
+      </div>
+      <button id="timetable-sheet-close" type="button" class="timetable-sheet-close" aria-label="Close timetable">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+          stroke-linecap="round">
+          <path d="M18 6L6 18M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+    <div id="timetable-sheet-body" class="timetable-sheet-body"></div>
+  </aside>
+
+  <script src="assets/supabase-2.121.0.js"></script>
   <script src="js/config.js"></script>
   <script src="js/supabase-client.js"></script>
-  <script src="js/theme.js?v=3"></script>
+  <script src="js/theme.js?v=4"></script>
   <script src="js/calculator.js"></script>
-  <script src="js/pdf-calendar.js"></script>
+  <script src="js/timetable.js?v=1"></script>
   <script src="js/tracker-store.js?v=2"></script>
   <script src="js/profile.js"></script>
-  <script src="js/dashboard.js?v=14"></script>
+  <script src="js/dashboard.js?v=17"></script>
 </body>
 
 </html>

@@ -3,6 +3,24 @@
   const ADMIN_SESSION_KEY = "attendflow_admin";
   const KEEP_SIGNED_IN_KEY = "attendflow_keep_signed_in";
 
+  async function offlineVerifier(password, salt) {
+    const key = await crypto.subtle.importKey(
+      "raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]
+    );
+    const bits = await crypto.subtle.deriveBits({
+      name: "PBKDF2", hash: "SHA-256", salt: new Uint8Array(salt), iterations: 600000
+    }, key, 256);
+    return btoa(String.fromCharCode(...new Uint8Array(bits)));
+  }
+
+  async function cacheStudent(rollNo, name, password) {
+    const salt = Array.from(crypto.getRandomValues(new Uint8Array(16)));
+    const verifier = await offlineVerifier(password, salt);
+    const cache = JSON.parse(localStorage.getItem("attendflow_offline_auth") || "{}");
+    cache[rollNo.toLowerCase()] = { rollNo, name, salt, verifier };
+    localStorage.setItem("attendflow_offline_auth", JSON.stringify(cache));
+  }
+
   const rollNoInput = document.getElementById("roll-no");
   const batchNoInput = document.getElementById("batch-no");
   const pwInputWrap = document.getElementById("pw-input-wrap");
@@ -196,7 +214,13 @@
         const cacheRaw = localStorage.getItem("attendflow_offline_auth");
         const cache = cacheRaw ? JSON.parse(cacheRaw) : {};
         const key = username.toLowerCase();
-        if (cache[key] && cache[key].password === password) {
+        const entry = cache[key];
+        if (entry && (entry.verifier
+          ? entry.verifier === await offlineVerifier(password, entry.salt)
+          : entry.password === password)) {
+          if (!entry.verifier && window.crypto?.subtle) {
+            try { await cacheStudent(entry.rollNo, entry.name, password); } catch { /* Storage unavailable. */ }
+          }
           persistSession(
             SESSION_KEY,
             { rollNo: cache[key].rollNo, name: cache[key].name },
@@ -209,19 +233,33 @@
         return;
       }
 
-      // 1. Check Admin Login first
-      const { data: adminName, error: adminErr } =
-        await window.supabaseClient.rpc("verify_admin_login", {
+      // 1. Check Admin Login first (prefer server-side session token RPC)
+      let adminSession = null;
+      const { data: sessionData, error: sessionErr } =
+        await window.supabaseClient.rpc("create_admin_session", {
           p_username: username,
           p_password: password,
         });
 
-      if (!adminErr && adminName) {
-        persistSession(
-          ADMIN_SESSION_KEY,
-          { username: username.toLowerCase(), name: adminName },
-          keepSignedIn
-        );
+      if (!sessionErr && sessionData && sessionData.token) {
+        adminSession = {
+          username: sessionData.username || username.toLowerCase(),
+          name: sessionData.name || username,
+          token: sessionData.token,
+        };
+      } else if (sessionErr) {
+        const { data: adminName, error: adminErr } =
+          await window.supabaseClient.rpc("verify_admin_login", {
+            p_username: username,
+            p_password: password,
+          });
+        if (!adminErr && adminName) {
+          adminSession = { username: username.toLowerCase(), name: adminName, token: null };
+        }
+      }
+
+      if (adminSession) {
+        persistSession(ADMIN_SESSION_KEY, adminSession, keepSignedIn);
         sessionStorage.setItem("ghost_admin_intro", "1");
         window.location.replace("admin.html");
         return;
@@ -253,10 +291,7 @@
 
       // Cache for offline re-login
       try {
-        const cacheRaw = localStorage.getItem("attendflow_offline_auth");
-        const cache = cacheRaw ? JSON.parse(cacheRaw) : {};
-        cache[username.toLowerCase()] = { rollNo: username, name: studentName, password };
-        localStorage.setItem("attendflow_offline_auth", JSON.stringify(cache));
+        await cacheStudent(username, studentName, password);
       } catch {
         // ignore
       }

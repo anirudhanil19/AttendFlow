@@ -72,6 +72,7 @@
       calendarOverrides: raw.calendarOverrides || def.calendarOverrides,
       calendarActivities: raw.calendarActivities || def.calendarActivities,
       dailyAttendance: raw.dailyAttendance || {},
+      preferences: raw.preferences && typeof raw.preferences === "object" ? raw.preferences : {},
       odEntries: Array.isArray(raw.odEntries) ? raw.odEntries : [],
     };
   }

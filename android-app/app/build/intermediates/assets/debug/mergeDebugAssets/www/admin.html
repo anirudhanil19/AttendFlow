@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AttendFlow — Admin Portal</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-  <link rel="stylesheet" href="css/admin.css" />
+  <link rel="stylesheet" href="css/admin.css?v=3" />
   <link rel="stylesheet" href="css/admin-ghost-intro.css" />
 </head>
 <body class="admin-booting">
@@ -13,87 +13,93 @@
   <div id="admin-ghost-intro" aria-hidden="true">
     <img class="admin-ghost-animation" src="assets/ghost-admin-animation.svg" alt="GHOST Admin intro" />
   </div>
-<header class="topbar">
+  <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <div class="brand-dot" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
-            <path d="M2 17l10 5 10-5"></path>
-            <path d="M2 12l10 5 10-5"></path>
-          </svg>
-        </div>
-        <div>
-          <h1>AttendFlow Admin</h1>
-          <p id="admin-subtitle">AMOLED Student Roster Monitor</p>
-        </div>
+        <svg viewBox="0 0 36 36" aria-hidden="true"><path d="M30 16a13 13 0 1 1-10-11M12 17l6 6L32 7" /></svg>
+        AttendFlow <span>Admin</span>
       </div>
-
-      <div style="display:flex; gap:8px; align-items:center">
-        <button id="refresh-btn" type="button" class="btn">Refresh</button>
-        <button id="admin-signout-btn" type="button" class="btn btn-neon">Sign Out</button>
+      <nav class="admin-tabs" aria-label="Administration">
+        <button type="button" class="admin-tab active" data-admin-tab="roster" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a6 6 0 0 1 6-5h2a6 6 0 0 1 6 5v2M16 4a4 4 0 0 1 0 8m2 3q4 1 4 6"/></svg>Students
+        </button>
+        <button type="button" class="admin-tab" data-admin-tab="timetable" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10M15 10v10"/></svg>Timetable
+        </button>
+        <button type="button" class="admin-tab" data-admin-tab="settings" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2"/></svg>Calendar settings
+        </button>
+        <button type="button" class="admin-tab" data-admin-tab="audit" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg>Audit log
+        </button>
+      </nav>
+      <div class="account">
+        <span id="admin-subtitle"></span>
+        <button id="admin-signout-btn" type="button" class="btn" aria-label="Sign out" title="Sign out">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></svg>
+        </button>
       </div>
     </div>
   </header>
 
   <main class="container">
-    <div class="admin-tabs" role="tablist">
-      <button class="admin-tab active" data-admin-tab="roster" type="button">Student Roster</button>
-      <button class="admin-tab" data-admin-tab="settings" type="button">Settings (Admin Only)</button>
-    </div>
-
-    <div id="admin-notice" class="admin-notice hidden"></div>
-    <div id="admin-error" class="empty-state hidden" style="color: var(--red); border-color: var(--red-border); margin-bottom:16px"></div>
-
-    <!-- ROSTER PANEL -->
+    <div id="admin-notice" class="admin-notice hidden" role="status"></div>
+    <div id="admin-error" class="empty-state hidden" role="alert"></div>
     <section id="admin-panel-roster">
-      <section id="summary-grid" class="summary-grid"></section>
-
-      <div class="toolbar">
-        <input
-          id="student-search"
-          type="search"
-          class="search-input"
-          placeholder="Search by Roll No or Name..."
-        />
-
-        <div class="filter-group" role="group" aria-label="Filter students">
-          <button class="filter-chip active" data-filter="all" type="button">All</button>
-          <button class="filter-chip" data-filter="green" type="button">&ge; 75% (Green)</button>
-          <button class="filter-chip" data-filter="red" type="button">&lt; 75% (Red)</button>
-          <button class="filter-chip" data-filter="neutral" type="button">No Data</button>
+      <div class="page-head">
+        <div>
+          <h1>Student roster</h1>
+          <p id="term-label">Loading attendance…</p>
         </div>
+        <button id="refresh-btn" type="button" class="btn">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4v6h-6M3 20v-6h6M4 9a9 9 0 0 1 17 1M3 14a9 9 0 0 0 17 1"/></svg>Refresh
+        </button>
       </div>
-
-      <section id="pills-list" class="pills-list"></section>
-      <div id="pills-empty" class="empty-state hidden">No students match the current filter.</div>
+      <div id="summary-grid" class="summary-grid" role="group" aria-label="Filter by attendance"></div>
+      <section class="directory" aria-label="Students">
+        <div class="toolbar">
+          <label class="search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            <input id="student-search" type="search" aria-label="Search by name, roll number or batch" placeholder="Search name, roll no. or batch">
+          </label>
+          <span id="result-count" aria-live="polite"></span>
+          <select id="sort-order" aria-label="Sort students">
+            <option value="original">Roster order</option>
+            <option value="name">Name A–Z</option>
+            <option value="low">Lowest attendance</option>
+            <option value="high">Highest attendance</option>
+          </select>
+        </div>
+        <div class="roster-columns column-labels" aria-hidden="true">
+          <span>Student</span><span>Roll number</span><span>Periods</span><span>Attendance with OD</span><span>Status</span>
+        </div>
+        <div id="pills-list"></div>
+        <div id="pills-empty" class="empty-state hidden"></div>
+      </section>
     </section>
 
-    <!-- SETTINGS PANEL (ADMIN ONLY) -->
     <section id="admin-panel-settings" class="hidden">
-      <div class="admin-card">
-        <h3>Academic Calendar PDF Upload</h3>
-        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px">
-          <span id="admin-cal-status" style="font-size:0.84rem; color:var(--text-muted)">
-            Upload the official academic calendar PDF to apply semester dates and holidays for all students.
-          </span>
-          <div>
-            <input id="admin-pdf-input" type="file" accept=".pdf,.txt,.csv" class="hidden" />
-            <button id="admin-pdf-btn" type="button" class="btn btn-neon">Upload Calendar PDF</button>
-          </div>
-        </div>
+      <div class="page-head"><div><h1>Calendar settings</h1>
+        <p>Schedule changes apply to all students.</p></div>
+      </div>
+      <div class="admin-card upload">
+        <div><h3>Academic calendar</h3><p id="admin-cal-status">Import dates and holidays from a PDF, CSV or text file.</p></div>
+        <input id="admin-pdf-input" type="file" accept=".pdf,.txt,.csv" class="hidden">
+        <button id="admin-pdf-btn" type="button" class="btn btn-neon">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M3 15v5h18v-5"/></svg>Import calendar
+        </button>
       </div>
 
       <div class="settings-grid">
         <div class="admin-card">
-          <h3>Semester &amp; Weekend Rules</h3>
+          <h3>Semester rules</h3>
           <form id="admin-settings-form">
             <div class="field">
-              <label for="admin-sem-start">Semester Start Date</label>
+              <label for="admin-sem-start">Start date</label>
               <input id="admin-sem-start" type="date" class="admin-input" required />
             </div>
             <div class="field">
-              <label for="admin-sem-end">Semester End Date</label>
+              <label for="admin-sem-end">End date</label>
               <input id="admin-sem-end" type="date" class="admin-input" required />
             </div>
             <div class="field">
@@ -103,44 +109,45 @@
               </label>
             </div>
             <div class="field">
-              <label for="admin-saturdays-off">Saturday Schedule</label>
+              <label for="admin-saturdays-off">Saturdays</label>
               <select id="admin-saturdays-off" class="admin-input">
                 <option value="all">All Saturdays Off</option>
                 <option value="2nd_4th">2nd &amp; 4th Saturdays Off</option>
                 <option value="none">All Saturdays Working</option>
               </select>
             </div>
-            <button type="submit" class="btn btn-neon">Save Global Settings</button>
+            <button type="submit" class="btn btn-neon">Save semester rules</button>
           </form>
         </div>
 
         <div class="admin-card">
-          <h3>Manual Holiday / Working Day Override</h3>
+          <h3>Change a day</h3>
           <form id="admin-override-form">
             <div class="field">
-              <label for="admin-ov-date">Date (any day, including weekends)</label>
+              <label for="admin-ov-date">Date</label>
               <input id="admin-ov-date" type="date" class="admin-input" required />
             </div>
             <div class="field">
-              <label for="admin-ov-type">Day Type</label>
+              <label for="admin-ov-type">Day type</label>
               <select id="admin-ov-type" class="admin-input">
                 <option value="holiday">Holiday (Non-working)</option>
                 <option value="working">Working Day (Overrides Weekend)</option>
               </select>
             </div>
             <div class="field">
-              <label for="admin-ov-label">Label / Reason</label>
+              <label for="admin-ov-label">Reason</label>
               <input id="admin-ov-label" type="text" class="admin-input" placeholder="e.g. College Day / Compensatory Saturday" />
             </div>
-            <button type="submit" class="btn btn-neon">Apply Override</button>
+            <button type="submit" class="btn btn-neon">Apply change</button>
           </form>
         </div>
       </div>
 
       <div class="admin-card">
-        <h3>Interactive Calendar (Click any day — including weekends — to toggle Holiday / Working Day)</h3>
+        <h3>Working days</h3>
+        <p>Select a date to switch between a working day and a holiday for all students.</p>
         <div class="admin-cal-toolbar">
-          <div style="display:flex; align-items:center; gap:8px">
+          <div class="month-nav">
             <button id="admin-cal-prev" type="button" class="btn">&larr; Prev</button>
             <strong id="admin-cal-month" style="min-width:140px; text-align:center"></strong>
             <button id="admin-cal-next" type="button" class="btn">Next &rarr;</button>
@@ -152,21 +159,95 @@
       </div>
 
       <div class="admin-card">
-        <h3>Active Overrides &amp; Extracted Holidays</h3>
+        <h3>Overrides and imported holidays</h3>
         <div id="admin-overrides-list"></div>
+      </div>
+    </section>
+
+    <section id="admin-panel-timetable" class="hidden">
+      <div class="page-head">
+        <div>
+          <h1>Timetable management</h1>
+          <p>Upload a PDF, image, or Excel timetable, review extracted subjects, and publish with an effective date.</p>
+        </div>
+      </div>
+
+      <div class="admin-card upload">
+        <div>
+          <h3>Upload timetable file</h3>
+          <p id="tt-upload-status">No timetable uploaded yet. Supports PDF, Excel (.xlsx, .xls, .csv), and images.</p>
+        </div>
+        <input id="admin-tt-input" type="file" accept=".pdf,.xlsx,.xls,.csv,.txt,.png,.jpg,.jpeg,.webp" class="hidden" />
+        <button id="admin-tt-upload-btn" type="button" class="btn btn-neon">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M3 15v5h18v-5"/></svg>Upload timetable
+        </button>
+      </div>
+
+      <div id="tt-parse-warnings" class="admin-notice hidden" style="border-color: rgba(250,204,21,0.45); color: #facc15;"></div>
+
+      <div class="admin-card">
+        <h3>Review &amp; publish timetable</h3>
+        <div class="tt-meta-grid">
+          <div class="field">
+            <label for="tt-title-input">Title</label>
+            <input id="tt-title-input" type="text" class="admin-input" placeholder="e.g. Even Semester Timetable" />
+          </div>
+          <div class="field">
+            <label for="tt-effective-date">Effective date</label>
+            <input id="tt-effective-date" type="date" class="admin-input" required />
+          </div>
+        </div>
+
+        <div class="tt-editor-wrap">
+          <table class="tt-editor-table">
+            <thead>
+              <tr>
+                <th>Day</th>
+                <th>P1</th><th>P2</th><th>P3</th><th>P4</th><th>P5</th><th>P6</th><th>P7</th>
+              </tr>
+            </thead>
+            <tbody id="tt-editor-body"></tbody>
+          </table>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:14px;">
+          <button id="tt-publish-btn" type="button" class="btn btn-neon">Publish timetable</button>
+          <button id="tt-clear-btn" type="button" class="btn">Clear grid</button>
+        </div>
+      </div>
+
+      <div class="admin-card">
+        <h3>Published timetables</h3>
+        <div id="tt-published-list"><p style="color:var(--text-muted); font-size:0.86rem;">No timetables published yet.</p></div>
+      </div>
+    </section>
+
+    <section id="admin-panel-audit" class="hidden">
+      <div class="page-head">
+        <div>
+          <h1>Admin audit log</h1>
+          <p>Server-side record of timetable publications and student attendance changes.</p>
+        </div>
+        <button id="audit-refresh-btn" type="button" class="btn">Refresh log</button>
+      </div>
+      <div class="admin-card">
+        <div id="audit-log-list"><p style="color:var(--text-muted); font-size:0.86rem;">Loading audit log...</p></div>
       </div>
     </section>
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <script src="js/config.js"></script>
   <script src="js/supabase-client.js"></script>
   <script src="js/calculator.js"></script>
+  <script src="js/timetable.js?v=1"></script>
   <script src="js/pdf-calendar.js"></script>
   <script src="js/tracker-store.js"></script>
   <script src="js/admin-ghost-intro.js"></script>
   <script src="js/matrix-bg.js"></script>
-  <script src="js/admin.js"></script>
+  <script src="js/admin.js?v=3"></script>
 </body>
 </html>

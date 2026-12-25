@@ -233,19 +233,33 @@
         return;
       }
 
-      // 1. Check Admin Login first
-      const { data: adminName, error: adminErr } =
-        await window.supabaseClient.rpc("verify_admin_login", {
+      // 1. Check Admin Login first (prefer server-side session token RPC)
+      let adminSession = null;
+      const { data: sessionData, error: sessionErr } =
+        await window.supabaseClient.rpc("create_admin_session", {
           p_username: username,
           p_password: password,
         });
 
-      if (!adminErr && adminName) {
-        persistSession(
-          ADMIN_SESSION_KEY,
-          { username: username.toLowerCase(), name: adminName },
-          keepSignedIn
-        );
+      if (!sessionErr && sessionData && sessionData.token) {
+        adminSession = {
+          username: sessionData.username || username.toLowerCase(),
+          name: sessionData.name || username,
+          token: sessionData.token,
+        };
+      } else if (sessionErr) {
+        const { data: adminName, error: adminErr } =
+          await window.supabaseClient.rpc("verify_admin_login", {
+            p_username: username,
+            p_password: password,
+          });
+        if (!adminErr && adminName) {
+          adminSession = { username: username.toLowerCase(), name: adminName, token: null };
+        }
+      }
+
+      if (adminSession) {
+        persistSession(ADMIN_SESSION_KEY, adminSession, keepSignedIn);
         sessionStorage.setItem("ghost_admin_intro", "1");
         window.location.replace("admin.html");
         return;

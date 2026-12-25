@@ -1559,7 +1559,7 @@ tr:last-child td {
     --cal-edge: rgba(255,255,255,.16);
     --cal-tile: rgba(255,255,255,.055);
   }
-  #tab-calendar .calendar-title {
+  #mobile-view-title, #tab-calendar .calendar-title {
     margin: 10px 0 clamp(19px, 3.5vh, 32px);
     font-size: clamp(2rem, 8.5vw, 2.4rem);
     letter-spacing: -.035em;
@@ -1927,6 +1927,59 @@ tr:last-child td {
   z-index: 9999;
 }
 
+/* Origin-Aware Ink Splash Droplets */
+.ink-splash-burst {
+  position: fixed;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 10001;
+}
+
+.ink-drop {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+  background: var(--ink-color, #f4f4f0);
+  transform: translate(-50%, -50%) translate3d(0, 0, 0) scale(0.4);
+  opacity: 0;
+  animation: inkSplashOut 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.ink-splash-burst.is-splash-in .ink-drop {
+  animation: inkSplashIn 480ms cubic-bezier(0.55, 0, 0.85, 0.25) forwards;
+}
+
+@keyframes inkSplashOut {
+  0% {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) translate3d(0, 0, 0) scale(1.1);
+  }
+  70% {
+    opacity: 0.65;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate3d(var(--dx), var(--dy), 0) scale(0.25);
+  }
+}
+
+@keyframes inkSplashIn {
+  0% {
+    opacity: 0.85;
+    transform: translate(-50%, -50%) translate3d(var(--dx), var(--dy), 0) scale(0.95);
+  }
+  75% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate3d(0, 0, 0) scale(0.2);
+  }
+}
+
 /* ============================================================================
    Redesigned Mobile Menu (Topbar Trigger, Slide-Up Sheet Drawer, Bottom Dock)
    ============================================================================ */
@@ -2229,7 +2282,245 @@ tr:last-child td {
   }
 }
 
+/* ============================================================================
+   Mobile Light Theme Only — Cobalt Blue & Warm Ivory Redesign
+   (Strictly scoped: dark theme and desktop UI remain untouched)
+   ============================================================================ */
+@media (max-width: 768px) {
+  :root[data-theme="light"] {
+    --bg: #f6f5f0;
+    --bg-topbar: rgba(246, 245, 240, 0.92);
+    --surface: #ffffff;
+    --surface-subtle: #efeee9;
+    --surface-hover: #e8eefc;
+    --text: #111318;
+    --text-muted: #647084;
+    --border: #e4e7ec;
+    --border-strong: #cbd2dd;
+    --accent: #0f3fd6;
+    --accent-hover: #0b32ad;
+    --accent-ink: #ffffff;
+    --accent-soft: rgba(15, 63, 214, 0.1);
+  }
+
+  :root[data-theme="light"] body.student-dashboard {
+    background-color: #f6f5f0;
+    background-image: none;
+    color: #111318;
+  }
+
+  :root[data-theme="light"] .student-dashboard .topbar {
+    background: rgba(246, 245, 240, 0.92);
+    border-bottom-color: transparent;
+  }
+
+  :root[data-theme="light"] .student-dashboard .mobile-theme-icon {
+    background: #0f3fd6;
+    border-color: #0f3fd6;
+    border-radius: 12px;
+    box-shadow: 0 6px 16px -6px rgba(15, 63, 214, 0.45);
+  }
+
+  :root[data-theme="light"] .student-dashboard .mobile-theme-icon .sun-icon circle {
+    fill: #ffffff;
+  }
+
+  :root[data-theme="light"] .student-dashboard .mobile-theme-icon .sun-icon path {
+    stroke: #ffffff;
+  }
+
+  :root[data-theme="light"] .student-dashboard #mobile-welcome-heading {
+    color: #111318;
+    letter-spacing: -0.03em;
+  }
+
+  /* Place Cobalt Hero Attendance Card above Today's Schedule */
+  :root[data-theme="light"] .student-dashboard #tab-overview:not(.hidden) {
+    display: flex;
+    flex-direction: column;
+  }
+  :root[data-theme="light"] .student-dashboard #holiday-card {
+    order: 1;
+  }
+  :root[data-theme="light"] .student-dashboard .home-attendance-card {
+    order: 2;
+    background: linear-gradient(145deg, #1648e8 0%, #0f3fd6 100%);
+    border: 0;
+    border-radius: 22px;
+    color: #ffffff;
+    box-shadow: 0 14px 32px -12px rgba(15, 63, 214, 0.55);
+  }
+  :root[data-theme="light"] .student-dashboard .home-attendance-card .card-title {
+    color: rgba(255, 255, 255, 0.85);
+  }
+  :root[data-theme="light"] .student-dashboard .attendance-ring-track {
+    stroke: rgba(255, 255, 255, 0.24);
+  }
+  :root[data-theme="light"] .student-dashboard .attendance-ring-arc {
+    stroke: #ffffff;
+  }
+  :root[data-theme="light"] .student-dashboard .home-attendance-card .attendance-ring strong,
+  :root[data-theme="light"] .student-dashboard .home-attendance-card .attendance-ring.is-empty strong {
+    color: #ffffff;
+  }
+  :root[data-theme="light"] .student-dashboard .home-attendance-card .attendance-fraction {
+    color: rgba(255, 255, 255, 0.88);
+    font-weight: 500;
+  }
+  :root[data-theme="light"] .student-dashboard .home-attendance-card #home-attendance-target {
+    background: #dcfce7;
+    border-color: transparent;
+    color: #15803d;
+    font-weight: 700;
+  }
+  :root[data-theme="light"] .student-dashboard .home-attendance-card #home-attendance-target.pill-red {
+    background: #fee2e2;
+    color: #b91c1c;
+  }
+  :root[data-theme="light"] .student-dashboard .home-attendance-card #home-attendance-target.pill-orange {
+    background: #fef3c7;
+    color: #92400e;
+  }
+  :root[data-theme="light"] .student-dashboard .home-attendance-card #home-attendance-target.pill-neutral {
+    background: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+  }
+
+  /* Today's Schedule card */
+  :root[data-theme="light"] .student-dashboard .home-schedule-card {
+    order: 3;
+    background: #ffffff;
+    border: 1px solid #e4e7ec;
+    border-radius: 22px;
+    box-shadow: 0 6px 20px -12px rgba(17, 19, 24, 0.12);
+  }
+  :root[data-theme="light"] .student-dashboard .home-schedule-card .card-title {
+    color: #111318;
+    font-weight: 800;
+  }
+  :root[data-theme="light"] .student-dashboard .home-day-status {
+    display: inline-block;
+    min-height: 0;
+    margin: -2px 0 12px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #e3f6e8;
+    color: #15803d;
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+
+  /* Rounded-square period tiles matching light mockup */
+  :root[data-theme="light"] .student-dashboard .today-period-btn {
+    border-radius: 11px;
+    border: 1px solid #e6e5df;
+    background: #ecebe6;
+    color: #647084;
+  }
+  :root[data-theme="light"] .student-dashboard .today-period-btn.st-present {
+    background: #d6f5e3;
+    border-color: #b7ebd0;
+    color: #15803d;
+  }
+  :root[data-theme="light"] .student-dashboard .today-period-btn.st-present svg {
+    stroke: #15803d;
+  }
+  :root[data-theme="light"] .student-dashboard .today-period-btn.st-absent {
+    background: #fde2e2;
+    border-color: #f9c5c5;
+    color: #dc2626;
+  }
+  :root[data-theme="light"] .student-dashboard .today-period-btn.st-absent svg {
+    stroke: #dc2626;
+  }
+  :root[data-theme="light"] .student-dashboard .today-period-btn.st-od {
+    background: #0f3fd6;
+    border-color: #0f3fd6;
+    color: #ffffff;
+  }
+  :root[data-theme="light"] .student-dashboard .today-period-subj {
+    color: #1f2937;
+    font-weight: 700;
+  }
+  :root[data-theme="light"] .student-dashboard .timetable-unconfigured-msg {
+    color: #647084;
+  }
+
+  /* 3-column Present / Absent / Edit row */
+  :root[data-theme="light"] .student-dashboard .home-quick-actions {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr 0.9fr;
+    gap: 8px;
+  }
+  :root[data-theme="light"] .student-dashboard .home-secondary-actions {
+    display: contents;
+  }
+  :root[data-theme="light"] .student-dashboard .home-present-btn {
+    min-height: 42px;
+    border-radius: 12px;
+    background: #0f3fd6;
+    color: #ffffff;
+    font-size: 0.84rem;
+    font-weight: 700;
+    box-shadow: 0 6px 14px -6px rgba(15, 63, 214, 0.5);
+  }
+  :root[data-theme="light"] .student-dashboard .home-present-btn:hover:not(:disabled) {
+    background: #0b32ad;
+  }
+  :root[data-theme="light"] .student-dashboard .home-secondary-actions .btn {
+    min-height: 42px;
+    border-radius: 12px;
+    background: #ffffff;
+    border: 1px solid #d8dce3;
+    color: #1f2937;
+    font-size: 0.84rem;
+    font-weight: 700;
+  }
+  :root[data-theme="light"] .student-dashboard .home-secondary-actions .home-absent-btn {
+    background: #fff5f5;
+    border-color: #f5bcbc;
+    color: #dc2626;
+  }
+
+  /* Crisp Light Mobile Bottom Dock */
+  :root[data-theme="light"] .student-dashboard .mobile-bottom-nav {
+    background: rgba(255, 255, 255, 0.94);
+    border: 1px solid #e4e7ec;
+    box-shadow: 0 12px 30px -10px rgba(17, 19, 24, 0.16);
+  }
+  :root[data-theme="light"] .student-dashboard .mobile-dock-indicator {
+    background: #e8eefc;
+    box-shadow: none;
+  }
+  :root[data-theme="light"] .student-dashboard .mobile-dock-btn {
+    color: #647084;
+  }
+  :root[data-theme="light"] .student-dashboard .mobile-dock-btn.active {
+    color: #0f3fd6;
+  }
+}
+
 .student-dashboard .mobile-layout { display: none; }
+
+@font-face {
+  font-family: "Merienda";
+  font-weight: 600;
+  font-display: swap;
+  src: url("../assets/merienda-600.ttf") format("truetype");
+}
+@media (max-width: 768px) and (prefers-reduced-motion: no-preference) {
+  #planner[open], #profile-settings[open], #confirm-modal[open], #reset-modal[open] {
+    animation: day-enter 220ms cubic-bezier(.2,.8,.3,1);
+  }
+  #planner[open]::backdrop, #profile-settings[open]::backdrop { animation: day-dim 180ms ease-out; }
+  .student-dashboard .cal-cell, .calendar-day-actions button, .calendar-date-nav button,
+  #profile-settings button, #planner button, .more-tab {
+    transition: transform 140ms ease-out, background-color 180ms ease, color 180ms ease;
+  }
+  .calendar-day-actions button:active, .calendar-date-nav button:active,
+  #profile-settings button:active, #planner button:active, .more-tab:active { transform: scale(.95); }
+  #cal-month-label, #calendar-day-title { font-variant-numeric: tabular-nums; }
+}
 
 @media (max-width: 768px) {
 .student-dashboard .desktop-layout,
@@ -2390,31 +2681,230 @@ body.student-dashboard {
 .today-period-strip {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: clamp(4px, 1.5vw, 8px);
-  margin: 0 0 14px;
+  gap: clamp(3px, 1.3vw, 7px);
+  margin: 2px 0 12px;
+}
+.today-period-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.today-period-subj {
+  width: 100%;
+  text-align: center;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #f4f4f5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.15;
+}
+.timetable-unconfigured-msg {
+  margin: -2px 0 13px;
+  text-align: center;
+  font-size: 0.78rem;
+  font-style: italic;
+  color: #8e8e93;
 }
 .today-period-btn {
   display: grid;
   place-items: center;
   width: 100%;
-  max-width: 43px;
+  max-width: 40px;
   aspect-ratio: 1;
   justify-self: center;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1.5px solid rgba(161, 161, 170, 0.52);
   border-radius: 50%;
-  background: #18181d;
-  color: #6b7280;
+  background: transparent;
+  color: #f4f4f5;
   font: inherit;
-  font-size: 0.92rem;
-  font-weight: 600;
+  font-size: 0.9rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  transition: background 160ms ease, color 160ms ease, border-color 160ms ease, transform 160ms ease;
+  transition: background 220ms cubic-bezier(0.22, 1, 0.36, 1),
+              color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+              transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  will-change: transform, background-color;
 }
-.today-period-btn:active { transform: scale(0.91); }
-.today-period-btn.st-present { border-color: rgba(34, 197, 94, 0.5); background: rgba(34, 197, 94, 0.16); color: #22c55e; }
-.today-period-btn.st-od { border-color: rgba(234, 179, 8, 0.55); background: rgba(234, 179, 8, 0.16); color: #eab308; }
-.today-period-btn.st-absent { border-color: rgba(239, 68, 68, 0.5); background: rgba(239, 68, 68, 0.16); color: #ef4444; }
+.today-period-btn:active { transform: scale(0.88); }
+@keyframes periodStatePop {
+  0% { transform: scale(0.82); }
+  55% { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+.today-period-btn.is-popping {
+  animation: periodStatePop 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.today-period-btn svg {
+  width: 18px;
+  height: 18px;
+  stroke: #ffffff;
+  stroke-width: 3;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.today-period-btn.st-present {
+  border-color: #16c656;
+  background: #16c656;
+  color: #ffffff;
+}
+.today-period-btn.st-od {
+  border-color: #facc15;
+  background: #facc15;
+  color: #111111;
+}
+.today-period-btn.st-absent {
+  border-color: #f72119;
+  background: #f72119;
+  color: #ffffff;
+}
+
+/* Long-press Home: Class Timetable Bottom Sheet */
+.timetable-sheet-backdrop,
+.timetable-sheet {
+  display: none;
+}
+@media (max-width: 768px) {
+  .timetable-sheet-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: rgba(0, 0, 0, 0.68);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    opacity: 0;
+    transition: opacity 220ms ease;
+  }
+  .timetable-sheet-backdrop.is-open { opacity: 1; }
+  .timetable-sheet {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 90;
+    max-height: 82dvh;
+    padding: 10px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+    border-radius: 22px 22px 0 0;
+    background: #121215;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.78);
+    transform: translateY(100%);
+    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .timetable-sheet.is-open { transform: translateY(0); }
+  .timetable-sheet-handle {
+    width: 42px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.28);
+    margin: 2px auto 14px;
+  }
+  .timetable-sheet-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .timetable-sheet-header h3 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #f4f4f5;
+  }
+  .timetable-sheet-meta {
+    margin-top: 2px;
+    font-size: 0.74rem;
+    color: #9ca3af;
+  }
+  .timetable-sheet-close {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.06);
+    color: #f4f4f5;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  .timetable-sheet-body {
+    overflow-x: auto;
+    overflow-y: auto;
+  }
+  .tt-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.72rem;
+    table-layout: fixed;
+  }
+  .tt-table th,
+  .tt-table td {
+    padding: 10px 3px;
+    text-align: center;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tt-table th {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: #a1a1aa;
+    background: rgba(255, 255, 255, 0.03);
+    letter-spacing: 0.02em;
+  }
+  .tt-table th:first-child,
+  .tt-table td:first-child {
+    width: 42px;
+    text-align: left;
+    padding-left: 8px;
+    font-weight: 700;
+    color: #e4e4e7;
+  }
+  .tt-table tr.is-today {
+    background: rgba(247, 33, 25, 0.16);
+  }
+  .tt-table tr.is-today td:first-child {
+    color: #f72119;
+  }
+  .tt-table tr:last-child td { border-bottom: 0; }
+  .tt-empty {
+    padding: 28px 14px;
+    text-align: center;
+    font-size: 0.86rem;
+    font-style: italic;
+    color: #9ca3af;
+  }
+  :root[data-theme="light"] .timetable-sheet {
+    background: #ffffff;
+    border-top-color: #e4e4e7;
+    box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.16);
+  }
+  :root[data-theme="light"] .timetable-sheet-header h3,
+  :root[data-theme="light"] .tt-table td:first-child,
+  :root[data-theme="light"] .today-period-subj { color: #18181b; }
+  :root[data-theme="light"] .timetable-sheet-close {
+    border-color: #d4d4d8;
+    background: #f4f4f5;
+    color: #18181b;
+  }
+  :root[data-theme="light"] .timetable-sheet-handle { background: #d4d4d8; }
+  :root[data-theme="light"] .tt-table th,
+  :root[data-theme="light"] .tt-table td { border-bottom-color: #e4e4e7; }
+  :root[data-theme="light"] .tt-table tr.is-today td:first-child { color: #d11811; }
+}
 .home-quick-actions { display: grid; gap: 8px; }
 .home-present-btn { width: 100%; min-height: 44px; border-radius: 11px; background: #e63939; color: #fff; font-size: 0.88rem; font-weight: 700; }
 .home-present-btn:hover:not(:disabled) { background: #ff453a; }
@@ -2522,9 +3012,9 @@ body.student-dashboard {
   .mobile-theme-icon.is-light .moon-icon { display: none; }
   :root[data-theme="light"] body.student-dashboard { background: var(--bg); }
   :root[data-theme="light"] .student-dashboard #tab-calendar .cal-main-card { background: #fff; }
-  :root[data-theme="light"] .student-dashboard .today-period-btn.st-present { color: #15803d; border-color: #22c55e; }
-  :root[data-theme="light"] .student-dashboard .today-period-btn.st-absent { color: #b91c1c; border-color: #ef4444; }
-  :root[data-theme="light"] .student-dashboard .today-period-btn.st-od { color: #854d0e; border-color: #eab308; }
+  :root[data-theme="light"] .student-dashboard .today-period-btn.st-present { background: #16a34a; border-color: #16a34a; color: #ffffff; }
+  :root[data-theme="light"] .student-dashboard .today-period-btn.st-absent { background: #dc2626; border-color: #dc2626; color: #ffffff; }
+  :root[data-theme="light"] .student-dashboard .today-period-btn.st-od { background: #facc15; border-color: #eab308; color: #111111; }
   :root[data-theme="light"] .student-dashboard #view-holiday-calendar { border-color: #d4d4d8; }
   :root[data-theme="light"] .student-dashboard .holiday-card p { color: #52525b; }
   :root[data-theme="light"] .student-dashboard #holiday-reason { color: #ad2921; }

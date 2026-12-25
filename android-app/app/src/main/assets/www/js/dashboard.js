@@ -3,11 +3,13 @@
   const KEEP_SIGNED_IN_KEY = "attendflow_keep_signed_in";
   const Calc = window.AttendanceCalc;
   const Store = window.TrackerStore;
-  const PdfParser = window.PdfCalendarParser;
+  const TT = window.TimetableManager;
 
   let currentStudent = null;
   let state = null;
   let calc = null;
+  let activeTimetable = null;
+  let lastPoppedPeriod = -1;
   let activeTab = "overview";
   let calYear = 2027;
   let calMonth = 0; // Starts at Jan 2027 (instruction begins Jan 4)
@@ -194,13 +196,32 @@
       absent: "Absent",
       not_marked: "Unmarked",
     };
+    const tickSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+    const crossSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>';
+    const daySubjects = TT ? TT.getDaySubjects(activeTimetable, todayInfo.dateStr) : null;
+    const hasTimetable = Boolean(daySubjects);
+    const unconfiguredMsg = document.getElementById("timetable-unconfigured-msg");
+    if (unconfiguredMsg) unconfiguredMsg.classList.toggle("hidden", noClasses || hasTimetable);
+
     const periods = Array.isArray(todayInfo.periods) ? todayInfo.periods : Array(7).fill("not_marked");
     document.getElementById("today-period-strip").innerHTML = noClasses ? "" : periods
       .map((status, index) => {
         const safeStatus = statusLabels[status] ? status : "not_marked";
-        return `<button type="button" class="today-period-btn st-${safeStatus}" data-home-period="${index}" aria-pressed="${safeStatus !== "not_marked"}" aria-label="Period ${index + 1}: ${statusLabels[safeStatus]}. Tap to change status" title="Period ${index + 1}: ${statusLabels[safeStatus]}">${index + 1}</button>`;
+        const inner = safeStatus === "present"
+          ? tickSvg
+          : safeStatus === "absent"
+            ? crossSvg
+            : String(index + 1);
+        const rawSubj = daySubjects ? daySubjects[index] : "";
+        const subjLabel = hasTimetable
+          ? `<span class="today-period-subj" title="${esc(rawSubj || `Period ${index + 1}`)}">${esc(TT.abbreviate(rawSubj, 7) || "—")}</span>`
+          : "";
+        const popClass = lastPoppedPeriod === index ? " is-popping" : "";
+        const ariaSubj = rawSubj ? ` (${rawSubj})` : "";
+        return `<div class="today-period-slot"><button type="button" class="today-period-btn st-${safeStatus}${popClass}" data-home-period="${index}" aria-pressed="${safeStatus !== "not_marked"}" aria-label="Period ${index + 1}${esc(ariaSubj)}: ${statusLabels[safeStatus]}. Tap to change status" title="Period ${index + 1}${esc(ariaSubj)}: ${statusLabels[safeStatus]}">${inner}</button>${subjLabel}</div>`;
       })
       .join("");
+    lastPoppedPeriod = -1;
 
     const pct = calc.pctWithOd;
     const pctValue = Number.isFinite(pct) ? Math.max(0, Math.min(100, pct)) : 0;
@@ -243,10 +264,11 @@
 
     document.getElementById("details-timeline").innerHTML = noClasses
       ? '<p class="timeline-note">No classes scheduled today.</p>' : `
-      <p class="timeline-note">Class times and subject codes are not set for this account yet.</p>
+      ${hasTimetable ? "" : '<p class="timeline-note">Timetable not configured yet.</p>'}
       <div class="today-timeline-list">${periods.map((status, index) => {
         const safeStatus = statusLabels[status] ? status : "not_marked";
-        return `<div class="today-timeline-row"><strong>${index + 1}</strong><span>Time not set</span><span>Subject not set</span><span class="timeline-status st-${safeStatus}">${statusLabels[safeStatus]}</span></div>`;
+        const subj = daySubjects && daySubjects[index] ? daySubjects[index] : "Not set";
+        return `<div class="today-timeline-row"><strong>${index + 1}</strong><span>P${index + 1}</span><span>${esc(subj)}</span><span class="timeline-status st-${safeStatus}">${statusLabels[safeStatus]}</span></div>`;
       }).join("")}</div>`;
   }
 
@@ -1267,6 +1289,9 @@
       for (const button of [present, absent, edit]) button.classList.toggle("btn-sm", !mobile);
       present.classList.toggle("home-present-btn", mobile);
       absent.classList.toggle("home-absent-btn", mobile);
+      present.textContent = mobile ? "Present" : "Mark Today Present (7/7)";
+      absent.textContent = mobile ? "Absent" : "Mark Today Absent";
+      edit.textContent = mobile ? "Edit" : "Edit 7 Periods";
       if (mobile) {
         mobileActions.prepend(present);
         mobileActions.querySelector(".home-secondary-actions").append(absent, edit);
@@ -1320,7 +1345,10 @@
       resetDockCollapseTimer();
       const tabChanged = tabName !== activeTab;
       activeTab = tabName;
-      document.querySelector(".page-header.mobile-layout").classList.toggle("hidden", activeTab === "calendar");
+      document.querySelector(".page-header.mobile-layout").classList.toggle("hidden", activeTab !== "overview");
+      const viewTitle = document.getElementById("mobile-view-title");
+      viewTitle.textContent = { predictor: "Predict", goal: "75% Tracker", details: "More", od: "More", insights: "More" }[activeTab] || "";
+      viewTitle.classList.toggle("hidden", !viewTitle.textContent);
       let desktopBtn = null;
       document.querySelectorAll(".nav-tab").forEach((t) => {
         const isAct = t.dataset.tab === activeTab;
@@ -1346,7 +1374,7 @@
 
       if (desktopBtn) {
         moveTabIndicator(desktopBtn, animatePill);
-        desktopBtn.scrollIntoView({ block: "nearest", inline: "nearest" });
+        if (!mobileLayout.matches) desktopBtn.scrollIntoView({ block: "nearest", inline: "nearest" });
       }
       if (activeDockBtn) {
         moveMobileDockIndicator(activeDockBtn, animatePill);
@@ -1365,7 +1393,13 @@
       });
       if (tabChanged && mobileLayout.matches) {
         const reduceMotion = reduceAnimations();
-        window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+        window.scrollTo({ top: 0, behavior: "instant" });
+        if (!reduceMotion) {
+          document.getElementById("tab-" + activeTab)?.animate?.(
+            [{ opacity: .35, transform: "translate3d(0,10px,0)" }, { opacity: 1, transform: "none" }],
+            { duration: 240, easing: "cubic-bezier(.2,.75,.25,1)" }
+          );
+        }
       }
     }
 
@@ -1478,6 +1512,18 @@
     if (mobileLayout.matches) arrangeDashboard();
     mobileLayout.addEventListener("change", arrangeDashboard);
     if (mobileDrawerClose) mobileDrawerClose.addEventListener("click", closeMobileDrawer);
+    window.attendFlowBack = () => {
+      const dialog = document.querySelector("dialog[open]");
+      if (dialog) {
+        if (dialog === dayDialog) closeDayDialog();
+        else if (dialog.requestClose) dialog.requestClose();
+        else if (dialog.dispatchEvent(new Event("cancel", { cancelable: true }))) dialog.close();
+      } else if (mobileDrawer.classList.contains("is-open")) closeMobileDrawer();
+      else if (bulkMode && activeTab === "calendar") document.getElementById("bulk-toggle-btn").click();
+      else if (activeTab !== "overview") switchTab("overview");
+      else return false;
+      return true;
+    };
     if (mobileBackdrop) mobileBackdrop.addEventListener("click", closeMobileDrawer);
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && mobileDrawer && mobileDrawer.classList.contains("is-open")) {
@@ -1562,6 +1608,7 @@
       const periods = Array.isArray(day.periods) ? day.periods.slice(0, 7) : Array(7).fill("not_marked");
       while (periods.length < 7) periods.push("not_marked");
       periods[index] = nextPeriodStatus(periods[index]);
+      lastPoppedPeriod = index;
       if (periods.every((period) => period === "not_marked") && !day.note) {
         delete state.dailyAttendance[date];
       } else {
@@ -1569,6 +1616,109 @@
       }
       persistAndRender();
     });
+
+    // Long-press Home navigation button to open Class Timetable bottom sheet
+    const ttSheet = document.getElementById("timetable-sheet");
+    const ttBackdrop = document.getElementById("timetable-sheet-backdrop");
+    const ttClose = document.getElementById("timetable-sheet-close");
+    const ttBody = document.getElementById("timetable-sheet-body");
+    const ttMeta = document.getElementById("timetable-sheet-meta");
+    const homeDockBtn = document.querySelector('.mobile-bottom-nav [data-mobile-tab="overview"]');
+
+    function renderTimetableSheet() {
+      if (!ttBody || !ttMeta) return;
+      if (!TT || !TT.hasAnySubject(activeTimetable)) {
+        ttMeta.textContent = "";
+        ttBody.innerHTML = '<div class="tt-empty">Timetable not configured yet. Ask your admin to upload the class timetable.</div>';
+        return;
+      }
+      const effDate = activeTimetable.effectiveDate || "";
+      ttMeta.textContent = effDate ? `Effective from ${effDate}` : (activeTimetable.title || "");
+      const todayKey = TT.getDayKey(calc.todayStr);
+      const showSat = Array.isArray(activeTimetable.schedule.sat) &&
+        activeTimetable.schedule.sat.some((s) => String(s || "").trim() !== "");
+      const rows = TT.DAYS.filter((d) => d.key !== "sat" || showSat);
+      const headCols = Array.from({ length: 7 }, (_, i) => `<th>P${i + 1}</th>`).join("");
+      const bodyRows = rows.map((d) => {
+        const list = activeTimetable.schedule[d.key] || [];
+        const isToday = d.key === todayKey;
+        const cells = Array.from({ length: 7 }, (_, i) => {
+          const val = String(list[i] ?? "").trim();
+          return `<td title="${esc(val)}">${esc(TT.abbreviate(val, 6) || "—")}</td>`;
+        }).join("");
+        return `<tr class="${isToday ? "is-today" : ""}"><td>${d.label}</td>${cells}</tr>`;
+      }).join("");
+      ttBody.innerHTML = `<table class="tt-table"><thead><tr><th></th>${headCols}</tr></thead><tbody>${bodyRows}</tbody></table>`;
+    }
+
+    function openTimetableSheet() {
+      if (!ttSheet || !ttBackdrop) return;
+      closeMobileDrawer();
+      renderTimetableSheet();
+      ttSheet.classList.remove("hidden");
+      ttBackdrop.classList.remove("hidden");
+      requestAnimationFrame(() => {
+        ttSheet.classList.add("is-open");
+        ttBackdrop.classList.add("is-open");
+      });
+      ttSheet.setAttribute("aria-hidden", "false");
+      if (navigator.vibrate) {
+        try { navigator.vibrate(18); } catch { /* ignore */ }
+      }
+    }
+
+    function closeTimetableSheet() {
+      if (!ttSheet || !ttBackdrop) return;
+      ttSheet.classList.remove("is-open");
+      ttBackdrop.classList.remove("is-open");
+      ttSheet.setAttribute("aria-hidden", "true");
+      setTimeout(() => {
+        if (!ttSheet.classList.contains("is-open")) {
+          ttSheet.classList.add("hidden");
+          ttBackdrop.classList.add("hidden");
+        }
+      }, 280);
+    }
+
+    if (ttClose) ttClose.addEventListener("click", closeTimetableSheet);
+    if (ttBackdrop) ttBackdrop.addEventListener("click", closeTimetableSheet);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && ttSheet && ttSheet.classList.contains("is-open")) {
+        closeTimetableSheet();
+      }
+    });
+
+    if (homeDockBtn) {
+      let pressTimer = null;
+      let longPressFired = false;
+      const clearPress = () => {
+        if (pressTimer) {
+          clearTimeout(pressTimer);
+          pressTimer = null;
+        }
+      };
+      homeDockBtn.addEventListener("pointerdown", () => {
+        longPressFired = false;
+        clearPress();
+        pressTimer = setTimeout(() => {
+          longPressFired = true;
+          openTimetableSheet();
+        }, 450);
+      });
+      homeDockBtn.addEventListener("pointerup", clearPress);
+      homeDockBtn.addEventListener("pointerleave", clearPress);
+      homeDockBtn.addEventListener("pointercancel", clearPress);
+      homeDockBtn.addEventListener("contextmenu", (e) => {
+        if (mobileLayout.matches) e.preventDefault();
+      });
+      homeDockBtn.addEventListener("click", (e) => {
+        if (longPressFired) {
+          longPressFired = false;
+          e.preventDefault();
+          e.stopImmediatePropagation();
+        }
+      }, true);
+    }
 
     document.getElementById("quick-present-btn").addEventListener("click", () => {
       const d = calc.todayStr;
@@ -1830,6 +1980,9 @@
     updateClock();
     setInterval(updateClock, 30000);
     document.addEventListener("visibilitychange", () => {
+      if (document.hidden && saveTimer) savePendingState();
+    });
+    document.addEventListener("visibilitychange", () => {
       if (!document.hidden && mobileLayout.matches) updateClock();
     });
 
@@ -1847,6 +2000,10 @@
 
     const loaded = await Store.loadState(currentStudent.rollNo);
     state = loaded.state;
+    calc = Calc.calculateAll(state);
+    if (TT) {
+      activeTimetable = await TT.loadActiveTimetable(calc.todayStr);
+    }
     document.getElementById("sync-status").textContent = loaded.synced
       ? "Synced to Cloud"
       : Store.isDirty(currentStudent.rollNo)
@@ -1861,9 +2018,13 @@
         syncEl.textContent = ok ? "Synced to Cloud" : "Offline (Pending Sync)";
         if (ok) showNotice("Offline attendance changes synced to cloud.");
       }
+      if (TT) {
+        const refreshed = await TT.loadActiveTimetable(calc.todayStr);
+        activeTimetable = refreshed;
+        renderOverview();
+      }
     });
 
-    calc = Calc.calculateAll(state);
     bindEvents();
     renderAll();
   }

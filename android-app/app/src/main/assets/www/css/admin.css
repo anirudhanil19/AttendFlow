@@ -216,3 +216,137 @@ main > section { animation: enter .24s ease-out; }
   position: relative;
   z-index: 1;
 }
+
+/* Admin Timetable Editor & Student Period Editor */
+.tt-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.tt-editor-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.tt-editor-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 620px;
+}
+.tt-editor-table th,
+.tt-editor-table td {
+  padding: 6px;
+  border-bottom: 1px solid var(--border);
+  text-align: center;
+  font-size: 0.8rem;
+}
+.tt-editor-table th {
+  color: var(--neon);
+  font-weight: 700;
+  background: rgba(57, 255, 20, 0.06);
+}
+.tt-editor-table td:first-child {
+  font-weight: 700;
+  width: 58px;
+  color: var(--text);
+}
+.tt-cell-input {
+  width: 100%;
+  min-width: 68px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #0a0a0d;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.78rem;
+  text-align: center;
+}
+.tt-cell-input:focus {
+  outline: none;
+  border-color: var(--neon);
+}
+.admin-att-editor {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.admin-att-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.admin-att-periods {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+.admin-period-card {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.02);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.admin-period-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.admin-period-btns {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+.ap-btn {
+  padding: 5px 2px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ap-btn.active-present { background: #16c656; border-color: #16c656; color: #051409; }
+.ap-btn.active-absent { background: #f72119; border-color: #f72119; color: #fff; }
+.ap-btn.active-od { background: #facc15; border-color: #facc15; color: #111; }
+.ap-btn.active-not_marked { background: rgba(255,255,255,0.14); border-color: rgba(255,255,255,0.32); color: #fff; }
+.admin-dates-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.admin-date-chip {
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+.admin-date-chip:hover { border-color: var(--neon); color: var(--text); }
+.audit-row {
+  display: grid;
+  grid-template-columns: 150px 100px 180px 1fr;
+  gap: 10px;
+  padding: 9px 6px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.8rem;
+}
+.audit-row:last-child { border-bottom: 0; }
+@media (max-width: 720px) {
+  .tt-meta-grid { grid-template-columns: 1fr; }
+  .audit-row { grid-template-columns: 1fr; gap: 3px; }
+}

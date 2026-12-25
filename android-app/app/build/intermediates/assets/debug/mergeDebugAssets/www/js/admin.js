@@ -4,6 +4,7 @@
   const Calc = window.AttendanceCalc;
   const Store = window.TrackerStore;
   const PdfParser = window.PdfCalendarParser;
+  const TT = window.TimetableManager;
 
   let adminSession = null;
   let globalSettings = null;
@@ -13,6 +14,10 @@
   let adminCalYear = 2027;
   let adminCalMonth = 0; // Jan 2027 semester start
   const openRolls = new Set();
+  const studentSelectedDates = new Map();
+  let draftSchedule = TT ? TT.emptySchedule() : {};
+  let draftSourceFile = "";
+  let publishedTimetables = [];
 
   function esc(str) {
     return String(str ?? "")
@@ -106,23 +111,27 @@
     const below = studentsData.filter((s) => s.color === "red").length;
     const noData = studentsData.filter((s) => s.color === "neutral").length;
 
-    document.getElementById("summary-grid").innerHTML = `
-      <div class="summary-card">
-        <div class="summary-label">Total Students</div>
-        <div class="summary-val">${total}</div>
-      </div>
-      <div class="summary-card green">
-        <div class="summary-label">At or Above 75%</div>
-        <div class="summary-val text-neon">${above}</div>
-      </div>
-      <div class="summary-card red">
-        <div class="summary-label">Below 75%</div>
-        <div class="summary-val text-red">${below}</div>
-      </div>
-      <div class="summary-card">
-        <div class="summary-label">No Data Yet</div>
-        <div class="summary-val text-muted">${noData}</div>
-      </div>`;
+    const term = globalSettings.semester;
+    const format = date => Calc.parseDateStr(date).toLocaleDateString("en-GB", {
+      day: "numeric", month: "short", year: "numeric"
+    });
+    document.getElementById("term-label").textContent = format(term.startDate) + " – " + format(term.endDate);
+    const metrics = [
+      ["all", "All students", total],
+      ["green", "At least 75%", above],
+      ["red", "Below 75%", below],
+      ["neutral", "No records", noData],
+    ];
+    const share = count => total ? count * 100 / total : 0;
+    document.getElementById("summary-grid").innerHTML = metrics.map(([key, label, count]) => `
+      <button type="button" class="metric is-${key}" data-filter="${key}" aria-pressed="${currentFilter === key}">
+        <span><i></i>${label}</span>
+        <strong>${count}</strong>
+        ${key === "all" ? "" : `<small>${Math.round(share(count))}%</small>`}
+        <span class="meter" aria-hidden="true">${key === "all"
+          ? metrics.slice(1).map(([color, , n]) => `<b class="is-${color}" style="width:${share(n)}%"></b>`).join("")
+          : `<b style="width:${share(count)}%"></b>`}</span>
+      </button>`).join("");
   }
 
   function renderPills() {
@@ -143,7 +152,18 @@
       return true;
     });
 
+    const order = document.getElementById("sort-order").value;
+    if (order === "name") filtered.sort((a, b) => a.name.localeCompare(b.name));
+    if (order === "low" || order === "high") {
+      filtered.sort((a, b) => {
+        const left = a.calc.pctWithOd, right = b.calc.pctWithOd;
+        if (left == null || right == null) return Number(left == null) - Number(right == null);
+        return order === "low" ? left - right : right - left;
+      });
+    }
+    document.getElementById("result-count").textContent = filtered.length + " of " + studentsData.length;
     if (filtered.length === 0) {
+      emptyEl.textContent = studentsData.length ? "No matches. Try another name or attendance filter." : "No students in the roster yet.";
       emptyEl.classList.remove("hidden");
       return;
     }
@@ -168,15 +188,18 @@
               : `75% Goal: Must attend at least ${gWith.minFullDays} full days (${gWith.requiredPeriods} periods) out of ${c.remainingWorkingDays} remaining days.`;
 
       pill.innerHTML = `
-        <button type="button" class="pill-header" aria-expanded="${isOpen}">
-          <div class="pill-left">
-            <span class="pill-roll">${esc(s.rollNo)}</span>
-            <span class="pill-name">${esc(s.name)}</span>
-          </div>
-          <div class="pill-right">
-            <span class="pill-pct ${s.color}">${esc(pctDisplay)}</span>
-            <span class="pill-chevron">&#9662;</span>
-          </div>
+        <button type="button" class="roster-columns pill-header" aria-expanded="${isOpen}">
+          <span class="identity">
+            <span class="avatar" aria-hidden="true">${esc(s.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase())}</span>
+            <span>${esc(s.name)}<small>${esc(s.rollNo)}</small></span>
+          </span>
+          <span class="roll">${esc(s.rollNo)}</span>
+          <span class="period-count">${c.attendedWithOd} / ${c.conductedPeriods}</span>
+          <span class="attendance">${esc(pctDisplay)}
+            <span class="meter"><b style="width:${c.pctWithOd || 0}%"></b></span>
+          </span>
+          <span class="status">${s.color === "green" ? "On track" : s.color === "red" ? "Below 75%" : "No records"}</span>
+          <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
         <div class="pill-body">
           <div class="detail-grid">
@@ -214,6 +237,9 @@
             </div>
           </div>
           <div class="goal-strip">${esc(goalText)}</div>
+          <div class="admin-att-editor" data-editor-roll="${esc(s.rollNo)}">
+            ${renderStudentEditorHtml(s)}
+          </div>
         </div>`;
 
       const headerBtn = pill.querySelector(".pill-header");
@@ -229,8 +255,246 @@
         }
       });
 
+      bindStudentEditor(pill.querySelector(".admin-att-editor"), s);
       listEl.appendChild(pill);
     });
+  }
+
+  function renderStudentEditorHtml(s) {
+    const selectedDate = studentSelectedDates.get(s.rollNo) || Calc.toDateStr(new Date());
+    const daily = (s.state && s.state.dailyAttendance) || {};
+    const dayEntry = daily[selectedDate] || {};
+    const periods = Array.isArray(dayEntry.periods) ? dayEntry.periods : Array(7).fill("not_marked");
+    const statusChoices = [
+      ["present", "Present"],
+      ["absent", "Absent"],
+      ["od", "OD"],
+      ["not_marked", "Unmarked"],
+    ];
+    const recentDates = Object.keys(daily).sort().reverse().slice(0, 10);
+    const activeTT = publishedTimetables[0] || null;
+    const daySubjects = TT ? TT.getDaySubjects(activeTT, selectedDate) : null;
+
+    return `
+      <div class="admin-att-head">
+        <strong style="font-size:0.86rem;">Edit date &amp; period attendance</strong>
+        <input type="date" class="admin-input" style="width:auto;" data-admin-date-input value="${esc(selectedDate)}" />
+      </div>
+      <div class="admin-att-periods">
+        ${Array.from({ length: 7 }, (_, i) => {
+          const cur = statusChoices.some(([k]) => k === periods[i]) ? periods[i] : "not_marked";
+          const subj = daySubjects && daySubjects[i] ? daySubjects[i] : "";
+          return `
+            <div class="admin-period-card">
+              <div class="admin-period-top">
+                <span>P${i + 1}${subj ? ` · ${esc(TT.abbreviate(subj, 8))}` : ""}</span>
+                <span style="color:var(--text-muted); font-weight:500;">${cur === "not_marked" ? "Unmarked" : cur.toUpperCase()}</span>
+              </div>
+              <div class="admin-period-btns">
+                ${statusChoices.map(([code, label]) => `
+                  <button type="button" class="ap-btn${cur === code ? ` active-${code}` : ""}" data-set-period="${i}" data-set-status="${code}">${label === "Unmarked" ? "Clear" : label === "Present" ? "P" : label === "Absent" ? "A" : "OD"}</button>
+                `).join("")}
+              </div>
+            </div>`;
+        }).join("")}
+      </div>
+      ${recentDates.length ? `
+        <div class="admin-dates-list">
+          ${recentDates.map((d) => `<button type="button" class="admin-date-chip" data-jump-date="${esc(d)}">${esc(d)}</button>`).join("")}
+        </div>` : `<div style="margin-top:8px; font-size:0.74rem; color:var(--text-muted);">No attendance dates recorded yet. Pick a date above to mark periods.</div>`}
+    `;
+  }
+
+  function bindStudentEditor(container, s) {
+    if (!container) return;
+    const dateInput = container.querySelector("[data-admin-date-input]");
+    if (dateInput) {
+      dateInput.addEventListener("change", () => {
+        if (!dateInput.value) return;
+        studentSelectedDates.set(s.rollNo, dateInput.value);
+        container.innerHTML = renderStudentEditorHtml(s);
+        bindStudentEditor(container, s);
+      });
+    }
+    container.querySelectorAll("[data-jump-date]").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        studentSelectedDates.set(s.rollNo, chip.dataset.jumpDate);
+        container.innerHTML = renderStudentEditorHtml(s);
+        bindStudentEditor(container, s);
+      });
+    });
+    container.querySelectorAll("[data-set-period]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const periodIdx = Number(btn.dataset.setPeriod);
+        const newStatus = btn.dataset.setStatus;
+        const targetDate = studentSelectedDates.get(s.rollNo) || Calc.toDateStr(new Date());
+        clearError();
+        if (!adminSession.token) {
+          showError("Admin session token missing. Sign out and sign in again after applying supabase/timetable-admin.sql.");
+          return;
+        }
+        btn.disabled = true;
+        try {
+          const { data: updatedState, error } = await window.supabaseClient.rpc(
+            "admin_update_student_period",
+            {
+              p_admin_username: adminSession.username,
+              p_roll_no: s.rollNo,
+              p_date: targetDate,
+              p_period_index: periodIdx,
+              p_status: newStatus,
+              p_note: null,
+              p_admin_token: adminSession.token,
+            }
+          );
+          if (error) {
+            showError(error.message);
+            return;
+          }
+          s.rawState = updatedState || s.rawState;
+          s.state = mergeStudentState(s.rawState);
+          s.calc = Calc.calculateAll(s.state);
+          s.color = classifyColor(s.calc.pctWithOd);
+          renderSummary();
+          renderPills();
+          showNotice(`Updated ${s.name} · ${targetDate} P${periodIdx + 1} → ${newStatus.toUpperCase()}.`);
+        } catch {
+          showError("Failed to update student period attendance.");
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    });
+  }
+
+  function renderTimetableEditor() {
+    const tbody = document.getElementById("tt-editor-body");
+    if (!tbody || !TT) return;
+    tbody.innerHTML = TT.DAYS.map((d) => {
+      const cells = Array.from({ length: TT.PERIOD_COUNT }, (_, i) => {
+        const val = (draftSchedule[d.key] && draftSchedule[d.key][i]) || "";
+        return `<td><input type="text" class="tt-cell-input" data-tt-day="${d.key}" data-tt-p="${i}" value="${esc(val)}" maxlength="30" placeholder="—" aria-label="${d.label} Period ${i + 1}" /></td>`;
+      }).join("");
+      return `<tr><td>${d.label}</td>${cells}</tr>`;
+    }).join("");
+    tbody.querySelectorAll(".tt-cell-input").forEach((inp) => {
+      inp.addEventListener("input", () => {
+        const day = inp.dataset.ttDay;
+        const idx = Number(inp.dataset.ttP);
+        if (!draftSchedule[day]) draftSchedule[day] = Array(7).fill("");
+        draftSchedule[day][idx] = inp.value;
+      });
+    });
+  }
+
+  function renderPublishedTimetables() {
+    const listEl = document.getElementById("tt-published-list");
+    if (!listEl) return;
+    if (!publishedTimetables.length) {
+      listEl.innerHTML = '<p style="color:var(--text-muted); font-size:0.86rem;">No timetables published yet.</p>';
+      return;
+    }
+    listEl.innerHTML = publishedTimetables.map((tt) => `
+      <div class="override-row">
+        <span>
+          <strong>${esc(tt.title || "Class Timetable")}</strong> — Effective ${esc(tt.effectiveDate)}
+          ${tt.sourceFile ? `<small style="color:var(--text-muted);"> (${esc(tt.sourceFile)})</small>` : ""}
+        </span>
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="btn" data-tt-load="${esc(tt.id)}">Edit</button>
+          <button type="button" class="btn" data-tt-del="${esc(tt.id)}">Delete</button>
+        </div>
+      </div>`).join("");
+
+    listEl.querySelectorAll("[data-tt-load]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const found = publishedTimetables.find((t) => t.id === btn.dataset.ttLoad);
+        if (!found) return;
+        draftSchedule = TT.normalizeSchedule(found.schedule);
+        draftSourceFile = found.sourceFile || "";
+        document.getElementById("tt-title-input").value = found.title || "";
+        document.getElementById("tt-effective-date").value = found.effectiveDate || "";
+        renderTimetableEditor();
+        showNotice(`Loaded "${found.title}" into editor for review/replacement.`);
+      });
+    });
+
+    listEl.querySelectorAll("[data-tt-del]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        clearError();
+        if (!adminSession.token) {
+          showError("Admin session token missing. Sign out and sign in again.");
+          return;
+        }
+        const { error } = await window.supabaseClient.rpc("delete_timetable", {
+          p_admin_username: adminSession.username,
+          p_id: btn.dataset.ttDel,
+          p_admin_token: adminSession.token,
+        });
+        if (error) {
+          showError(error.message);
+          return;
+        }
+        showNotice("Timetable removed.");
+        await loadPublishedTimetables();
+      });
+    });
+  }
+
+  async function loadPublishedTimetables() {
+    if (!adminSession || !adminSession.token || !window.supabaseClient) {
+      renderPublishedTimetables();
+      return;
+    }
+    try {
+      const { data, error } = await window.supabaseClient.rpc("list_timetables", {
+        p_admin_username: adminSession.username,
+        p_admin_token: adminSession.token,
+      });
+      if (!error && Array.isArray(data)) {
+        publishedTimetables = data;
+        renderPublishedTimetables();
+      }
+    } catch {
+      // RPC may not be installed yet
+    }
+  }
+
+  async function loadAuditLogs() {
+    const listEl = document.getElementById("audit-log-list");
+    if (!listEl) return;
+    if (!adminSession || !adminSession.token) {
+      listEl.innerHTML = '<p style="color:var(--text-muted); font-size:0.86rem;">Apply supabase/timetable-admin.sql and sign in again to view server-side audit logs.</p>';
+      return;
+    }
+    try {
+      const { data, error } = await window.supabaseClient.rpc("get_admin_audit_logs", {
+        p_admin_username: adminSession.username,
+        p_limit: 50,
+        p_admin_token: adminSession.token,
+      });
+      if (error) {
+        listEl.innerHTML = `<p style="color:var(--red); font-size:0.86rem;">${esc(error.message)}</p>`;
+        return;
+      }
+      const logs = Array.isArray(data) ? data : [];
+      if (!logs.length) {
+        listEl.innerHTML = '<p style="color:var(--text-muted); font-size:0.86rem;">No administrative changes logged yet.</p>';
+        return;
+      }
+      listEl.innerHTML = logs.map((l) => {
+        const ts = new Date(l.createdAt).toLocaleString();
+        const target = [l.targetRollNo, l.targetDate].filter(Boolean).join(" · ") || "Global";
+        return `<div class="audit-row">
+          <span style="color:var(--text-muted);">${esc(ts)}</span>
+          <strong>${esc(l.adminUsername)}</strong>
+          <span style="color:var(--neon);">${esc(l.action)}</span>
+          <span>${esc(target)} — <code style="color:var(--text-muted);">${esc(JSON.stringify(l.details || {}))}</code></span>
+        </div>`;
+      }).join("");
+    } catch {
+      listEl.innerHTML = '<p style="color:var(--text-muted); font-size:0.86rem;">Could not load audit log.</p>';
+    }
   }
 
   function renderSettings() {
@@ -242,9 +506,10 @@
 
     document.getElementById("admin-cal-status").textContent = gs.calendarMeta
       ? `Loaded: ${gs.calendarMeta.fileName} (${Object.keys(gs.extractedHolidays || {}).length} holidays).`
-      : "Upload the official academic calendar PDF to apply semester dates and holidays for all students.";
+      : "Import dates and holidays from a PDF, CSV or text file.";
 
     const listEl = document.getElementById("admin-overrides-list");
+    renderAdminCalendar();
     const overrides = Object.entries(gs.calendarOverrides || {});
     const extracted = Object.entries(gs.extractedHolidays || {});
 
@@ -285,7 +550,6 @@
       });
     });
 
-    renderAdminCalendar();
   }
 
   function renderAdminCalendar() {
@@ -343,6 +607,7 @@
         ? (activity ? activity.label : (dayType.source === "override" ? dayType.reason : "Working"))
         : dayType.reason;
 
+      cell.setAttribute("aria-label", dateStr + ", " + tag.textContent);
       cell.append(num, tag);
       cell.addEventListener("click", async () => {
         if (dayType.isWorking) {
@@ -389,12 +654,15 @@
 
   async function loadAllStudents() {
     clearError();
-
+    const refresh = document.getElementById("refresh-btn");
+    refresh.disabled = true;
+    document.getElementById("admin-panel-settings").inert = true;
     try {
       const loadedGlobal = await Store.loadGlobalSettings();
       globalSettings = loadedGlobal
         ? { ...defaultGlobalSettings(), ...loadedGlobal }
         : defaultGlobalSettings();
+      renderSettings();
 
       const { data, error } = await window.supabaseClient.rpc(
         "get_all_students_attendance",
@@ -410,9 +678,9 @@
         const mergedState = mergeStudentState(row.state);
         const calc = Calc.calculateAll(mergedState);
         return {
-          rollNo: row.roll_no,
-          batchNo: row.batch_no,
-          name: row.name,
+          rollNo: String(row.roll_no ?? ""),
+          batchNo: String(row.batch_no ?? ""),
+          name: row.name || "Unnamed student",
           rawState: row.state,
           state: mergedState,
           calc,
@@ -422,9 +690,14 @@
 
       renderSummary();
       renderPills();
-      renderSettings();
     } catch {
       showError("Failed to load student roster from Supabase.");
+    } finally {
+      refresh.disabled = false;
+      document.getElementById("admin-panel-settings").inert = !globalSettings;
+      if (!document.getElementById("admin-error").classList.contains("hidden")) {
+        document.getElementById("term-label").textContent = "Refresh to retry loading attendance.";
+      }
     }
   }
 
@@ -436,18 +709,112 @@
     }
 
     document.getElementById("admin-subtitle").textContent =
-      `Signed in as ${adminSession.name} (${adminSession.username})`;
+      adminSession.name || adminSession.username;
 
     document.querySelectorAll("[data-admin-tab]").forEach((tab) => {
       tab.addEventListener("click", () => {
         const target = tab.dataset.adminTab;
         document.querySelectorAll("[data-admin-tab]").forEach((t) => {
           t.classList.toggle("active", t.dataset.adminTab === target);
+          t.setAttribute("aria-pressed", String(t.dataset.adminTab === target));
         });
         document.getElementById("admin-panel-roster").classList.toggle("hidden", target !== "roster");
         document.getElementById("admin-panel-settings").classList.toggle("hidden", target !== "settings");
+        document.getElementById("admin-panel-timetable").classList.toggle("hidden", target !== "timetable");
+        document.getElementById("admin-panel-audit").classList.toggle("hidden", target !== "audit");
+        if (target === "timetable") loadPublishedTimetables();
+        if (target === "audit") loadAuditLogs();
       });
     });
+
+    // Timetable editor bindings
+    const ttEffInput = document.getElementById("tt-effective-date");
+    if (ttEffInput) ttEffInput.value = Calc.toDateStr(new Date());
+    renderTimetableEditor();
+
+    const ttFileInput = document.getElementById("admin-tt-input");
+    const ttUploadBtn = document.getElementById("admin-tt-upload-btn");
+    const ttWarnEl = document.getElementById("tt-parse-warnings");
+    if (ttUploadBtn && ttFileInput) {
+      ttUploadBtn.addEventListener("click", () => ttFileInput.click());
+      ttFileInput.addEventListener("change", async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file || !TT) return;
+        clearError();
+        if (ttWarnEl) ttWarnEl.classList.add("hidden");
+        ttUploadBtn.disabled = true;
+        document.getElementById("tt-upload-status").textContent = `Analysing ${file.name}...`;
+        try {
+          const parsed = await TT.parseFile(file);
+          draftSchedule = parsed.schedule;
+          draftSourceFile = parsed.sourceFile;
+          renderTimetableEditor();
+          document.getElementById("tt-upload-status").textContent =
+            `Extracted ${parsed.matchedRows} day row(s) from ${parsed.sourceFile}. Review below before publishing.`;
+          if (parsed.warnings.length && ttWarnEl) {
+            ttWarnEl.textContent = parsed.warnings.join(" ");
+            ttWarnEl.classList.remove("hidden");
+          }
+          showNotice("Timetable analysed. Review cells and click Publish.");
+        } catch (err) {
+          document.getElementById("tt-upload-status").textContent = "Could not analyse file. Check format and retry.";
+          showError(err.message || "Could not parse timetable file.");
+        } finally {
+          ttUploadBtn.disabled = false;
+          ttFileInput.value = "";
+        }
+      });
+    }
+
+    const ttClearBtn = document.getElementById("tt-clear-btn");
+    if (ttClearBtn) {
+      ttClearBtn.addEventListener("click", () => {
+        draftSchedule = TT.emptySchedule();
+        draftSourceFile = "";
+        renderTimetableEditor();
+      });
+    }
+
+    const ttPublishBtn = document.getElementById("tt-publish-btn");
+    if (ttPublishBtn) {
+      ttPublishBtn.addEventListener("click", async () => {
+        clearError();
+        const effDate = document.getElementById("tt-effective-date").value;
+        const title = document.getElementById("tt-title-input").value.trim() || "Class Timetable";
+        if (!effDate) {
+          showError("Select an effective date before publishing.");
+          return;
+        }
+        if (!adminSession.token) {
+          showError("Admin session token missing. Apply supabase/timetable-admin.sql and sign in again.");
+          return;
+        }
+        ttPublishBtn.disabled = true;
+        try {
+          const { error } = await window.supabaseClient.rpc("publish_timetable", {
+            p_admin_username: adminSession.username,
+            p_effective_date: effDate,
+            p_title: title,
+            p_source_file: draftSourceFile || null,
+            p_schedule: TT.normalizeSchedule(draftSchedule),
+            p_admin_token: adminSession.token,
+          });
+          if (error) {
+            showError(error.message);
+            return;
+          }
+          showNotice(`Timetable "${title}" published (effective ${effDate}).`);
+          await loadPublishedTimetables();
+        } catch {
+          showError("Failed to publish timetable.");
+        } finally {
+          ttPublishBtn.disabled = false;
+        }
+      });
+    }
+
+    const auditRefreshBtn = document.getElementById("audit-refresh-btn");
+    if (auditRefreshBtn) auditRefreshBtn.addEventListener("click", loadAuditLogs);
 
     document.getElementById("admin-signout-btn").addEventListener("click", () => {
       localStorage.removeItem(ADMIN_SESSION_KEY);
@@ -474,14 +841,15 @@
       renderPills();
     });
 
-    document.querySelectorAll(".filter-chip").forEach((chip) => {
-      chip.addEventListener("click", () => {
-        currentFilter = chip.dataset.filter;
-        document.querySelectorAll(".filter-chip").forEach((c) => {
-          c.classList.toggle("active", c.dataset.filter === currentFilter);
-        });
-        renderPills();
+    document.getElementById("sort-order").addEventListener("change", renderPills);
+    document.getElementById("summary-grid").addEventListener("click", event => {
+      const metric = event.target.closest("[data-filter]");
+      if (!metric) return;
+      currentFilter = metric.dataset.filter;
+      document.querySelectorAll("[data-filter]").forEach(button => {
+        button.setAttribute("aria-pressed", String(button === metric));
       });
+      renderPills();
     });
 
     // Admin Settings Form
@@ -546,7 +914,7 @@
       }
     });
 
-    loadAllStudents();
+    loadPublishedTimetables().then(() => loadAllStudents());
   }
 
   init();
